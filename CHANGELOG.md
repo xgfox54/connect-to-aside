@@ -1,0 +1,55 @@
+# Changelog
+
+## 0.1.0-beta.8 — 2026-10-03
+
+- File full write: `file_stat`, `file_read_bytes`, `file_write_bytes` (create / overwrite / append with sha256 preconditions), `file_mkdir`, `file_copy`, `file_move` (also across projects), `file_delete` (dry run, 14-day bridge trash, permanent delete only after local approval), `file_apply` (several changes with pre-checked hashes and rollback) and `file_restore` for every file operation.
+- Commands: `stdin` and `longRunning` options, `command_input`, `command_list`, `process_list` with port owner and bridge-job marking; output masks common credential shapes; finished jobs are pruned.
+- Browser: `browser_act_batch` (up to 25 steps, stops on navigation, reload or ambiguous target); snapshots also record the document identity so a same-URL reload invalidates old refs.
+- `runtime_status` reports the server-side tool manifest, write tools and capabilities; client-side visibility is reported as unknown.
+- Local admin: time-limited Full command access per project, Korean labels for new approval kinds.
+- Paths with leading or trailing spaces are rejected instead of being trimmed.
+- `Get-NetTCPConnection` "no match" no longer surfaces as a host query failure.
+
+## 0.1.0-beta.7 — 2026-09-30
+
+- Enforce file/sensitive permissions for browser uploads and recheck approval authority at execution.
+- Persist uncertain browser effects and reconcile approvals after restart.
+- Harden loopback aliases, IPv6 link-local handling and download redirect/size limits.
+- Add persistent local MCP tool-access switch for stdio and OAuth; clarify OAuth token revocation.
+- Replace misleading tray connected status with local readiness and unverified remote authentication.
+- Reconcile portable tunnel command paths and package matching tray source/EXE.
+- Add regression coverage and fresh source fingerprints to E2E evidence.
+
+# CHANGELOG
+
+## 0.1.0-beta.6 (2026-09-28)
+
+- 시작 메뉴 PowerShell에서 보안 모듈 자동 로드가 실패하던 환경을 위해 내장 모듈 경로를 추가하고 보안 모듈을 명시적으로 로드합니다. Secure Tunnel 실행 경로에도 적용했습니다.
+- 터널 정보 조회가 실패했는데도 설정 완료를 표시하던 문제를 수정했습니다.
+
+## 0.1.0-beta.5 (2026-09-28)
+
+- 시작 메뉴의 Secure Tunnel 설정에서 일부 PowerShell 환경이 `Get-FileHash`를 찾지 못해 중단되던 문제를 수정했습니다. .NET SHA-256으로 공식 릴리스의 체크섬을 검증합니다.
+
+## 0.1.0-beta.4 (2026-09-28)
+
+- 실제 Aside CLI에서 파일 업로드가 `setInputFiles`의 단일 객체 인자로 실패하던 문제를 수정했습니다. 파일 목록 인자로 전달합니다.
+- 전용 시험 페이지와 E2E에 승인 후 업로드 내용 검증, 동일 출처 다운로드 바이트 비교, 교차 출처 차단 검증을 추가했습니다.
+- E09 테스트 수·빌드 산출물 검증과 E24 파일·브라우저 반복/연속 운영 측정 스크립트를 추가했습니다.
+
+## 0.1.0-beta.3 (2026-09-28)
+
+- Secure MCP Tunnel(OpenAI 공식 tunnel-client) 경로를 클릭 설치로 지원: 최신 릴리스 다운로드와 SHA-256 검증, tunnel_id 입력, runtime API key 마스킹 입력과 DPAPI 암호화 보관, 프로필 생성, doctor 점검. 시작 메뉴에 "Secure Tunnel 설정"과 "시작 (Secure Tunnel)" 추가.
+- stdio 모드에서도 실행 정보를 기록해 관리창을 열 수 있게 함.
+
+## 0.1.0-beta.2 (2026-09-28)
+
+- 고정 주소: Cloudflare Worker 중계(`relay/`)로 재시작해도 ChatGPT 앱 URL과 인증이 유지됩니다. 터널이 끊기면 자동으로 다시 열고 중계 대상을 갱신합니다.
+- 데이터 폴더를 `%USERPROFILE%\.connect-to-aside`로 이동. 패키지 앱(Codex 등)에서 실행할 때 `%LOCALAPPDATA%`가 가상화되어 설정이 둘로 갈라지던 문제를 없앴습니다. 이전 폴더의 프로젝트·연결 정보는 자동으로 합칩니다.
+- 빌드 임시 폴더를 TEMP로 옮겨 개발 폴더에 실행 가능한 사본이 남지 않게 했습니다.
+
+## 0.1.0-beta.1 (2026-09-28)
+
+- 첫 베타. 파일 목록·검색·읽기·생성·해시 조건부 패치, 명령 실행·대기·취소, 로컬 승인, 작업 영수증, Aside repl 기반 브라우저 관찰·조작·스크린샷·업로드·다운로드.
+- OAuth(DCR+PKCE, 로컬 관리창 승인) HTTPS 연결과 cloudflared Quick Tunnel, Secure MCP Tunnel용 stdio 모드.
+- 127.0.0.1 관리창, 사용자 단위 설치 파일, 포터블 ZIP.

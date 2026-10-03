@@ -1,93 +1,63 @@
-# Connect to Aside
+# connect to aside
 
+웹 ChatGPT가 이 PC의 **connect to aside** 브리지를 MCP 앱으로 호출해서, 등록한 프로젝트 폴더의 파일을 읽고·만들고·고치고, 로컬 명령을 실행하고, Aside 브라우저를 결정론적으로 조작하게 해 주는 Windows용 독립 프로그램입니다.
 
+- 판단은 웹 ChatGPT가 하고, 브리지는 실행만 합니다 (`executionMode: chat_direct`, `bridgeInferenceBackend: none`).
+- 파일·명령은 브리지가 직접 처리하고, 브라우저만 Aside의 `aside mcp` 중 `repl` 도구로 넘깁니다. Aside 에이전트(`exec`), Codex, 모델 API는 호출하지 않습니다.
+- GPT-chat connect와 별개로 동작하며 그 설정·파일을 건드리지 않습니다.
+- Aside·OpenAI의 공식 제품이나 제휴 제품이 아닙니다.
 
-## Getting started
+## 빠른 시작
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+1. `connect-to-aside-setup-0.1.0-beta.8.exe` 설치 또는 같은 버전의 ZIP 압축 해제
+2. 처음 사용하는 PC는 **Secure Tunnel 설정**에서 tunnel_id와 runtime API key 입력
+3. `ConnectToAside.exe` 실행 → X/최소화 시 트레이 유지
+4. ChatGPT에 본인의 터널을 연결하고 관리창에서 프로젝트 폴더 등록
+5. 관리 페이지의 **GPT 도구 연결**로 새 호출을 켜고 끄기; 터널 종료는 트레이 **연결 끄기**
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+자세한 내용: [docs/QUICKSTART_WINDOWS.md](docs/QUICKSTART_WINDOWS.md)
 
-## Add your files
+## ChatGPT에 노출되는 도구 (34개)
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| 분야 | 도구 |
+|---|---|
+| 진단·프로젝트 | runtime_status, project_list |
+| 파일 읽기 | file_list, file_search, file_read, file_stat, file_read_bytes |
+| 파일 쓰기 | file_create, file_patch, file_write_bytes, file_mkdir, file_copy, file_move, file_delete, file_restore, file_apply |
+| 명령·프로세스 | command_start, command_status, command_wait, command_input, command_cancel, command_list, process_list |
+| 승인·작업 | approval_status, operation_status |
+| 브라우저 | browser_status, browser_tabs, browser_observe, browser_act, browser_act_batch, browser_screenshot, browser_upload, browser_download |
+| 산출물 | artifact_read |
 
+도구별 계약은 [docs/API_CONTRACT.md](docs/API_CONTRACT.md), 권한은 [docs/PERMISSIONS_AND_APPROVALS.md](docs/PERMISSIONS_AND_APPROVALS.md), 되돌리기와 한계는 [docs/RECOVERY_AND_LIMITATIONS.md](docs/RECOVERY_AND_LIMITATIONS.md)에 있습니다. 새 버전 설치 뒤 ChatGPT 앱 설정에서 도구 목록을 새로고침하고 새 대화에서 사용하세요.
+
+프로젝트 등록, 권한 변경, 승인, 연결 해제는 원격 도구로 노출하지 않고 로컬 관리창(127.0.0.1)에서만 합니다.
+
+## 권한
+
+| 프리셋 | 파일 | 명령 |
+|---|---|---|
+| read-only | 읽기 | 끔 |
+| files-only | 쓰기 | 끔 |
+| tests-only | 읽기 | 로컬 승인 후 실행 |
+| full-write | 쓰기 | 로컬 승인 후 실행 |
+| full-access (기본) | 쓰기 | 즉시 실행 |
+
+브라우저 권한(끔/관찰/조작/전체)은 프로젝트와 별도입니다. "조작"에서는 전송·게시·결제·삭제(`effect: external_submit`)와 파일 업로드가 로컬 승인을 받습니다.
+
+관리창의 **1시간 Full**로 한 프로젝트의 명령을 60분 동안 승인 없이 실행할 수 있습니다. 만료되면 승인 후 실행으로 돌아갑니다. 파일 영구 삭제는 항상 로컬 승인을 받습니다.
+
+명령은 Windows 사용자 권한으로 실행되며 샌드박스가 아닙니다(`isolation: confirmed_host`). 작업 폴더를 프로젝트로 지정해도 그 프로그램이 다른 폴더나 네트워크에 접근하는 것을 막지 못합니다.
+
+## 개발
+
+```powershell
+npm ci
+npm run build
+npm test                     # 단위·통합 테스트 (OAuth 전체 흐름 포함)
+node scripts/fixture-server.mjs 47811   # 다른 창에서
+node scripts/e2e-aside.mjs   # 실제 Aside Browser 종단간 시험
+powershell -File scripts/package.ps1    # ZIP + 설치 파일 + SHA256SUMS
 ```
-cd existing_repo
-git remote add origin https://gitlab.aigov.go.kr/memory365/connect-to-aside.git
-git branch -M main
-git push -uf origin main
-```
 
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.aigov.go.kr/memory365/connect-to-aside/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+문서: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [docs/TEST_REPORT.md](docs/TEST_REPORT.md) · [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)

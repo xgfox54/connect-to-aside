@@ -1,0 +1,180 @@
+{
+  "server": {
+    "name": "connect-to-aside",
+    "version": "0.1.0-beta.7"
+  },
+  "count": 21,
+  "readOnly": 13,
+  "write": 8,
+  "manifestSha256": "1067a56a2c80c639b9a7ddf699ef524d1f22be836b395d7f39cf05bd6eff8d70",
+  "tools": [
+    {
+      "name": "runtime_status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "5b04e32ccbd5e56b"
+    },
+    {
+      "name": "project_list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "5b04e32ccbd5e56b"
+    },
+    {
+      "name": "file_list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "5535aeef91545e0f"
+    },
+    {
+      "name": "file_search",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "9b006abce2c8ea57"
+    },
+    {
+      "name": "file_read",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "2cd0888e7015f5d8"
+    },
+    {
+      "name": "file_create",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "schemaSha256": "780e00d4a463ebda"
+    },
+    {
+      "name": "file_patch",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "schemaSha256": "edfe2c7f27a84e10"
+    },
+    {
+      "name": "command_start",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "schemaSha256": "038d42e3a336a255"
+    },
+    {
+      "name": "command_status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "b11af491b148591e"
+    },
+    {
+      "name": "command_wait",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "7a02015e6029d824"
+    },
+    {
+      "name": "command_cancel",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "schemaSha256": "5aa7002b3831fbe7"
+    },
+    {
+      "name": "approval_status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "64066c175f891321"
+    },
+    {
+      "name": "operation_status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "518df407258a85f1"
+    },
+    {
+      "name": "browser_status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "5b04e32ccbd5e56b"
+    },
+    {
+      "name": "browser_tabs",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": true,
+      "schemaSha256": "2649606dc1226c85"
+    },
+    {
+      "name": "browser_observe",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": true,
+      "schemaSha256": "91cfdb4368cfbd19"
+    },
+    {
+      "name": "browser_act",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "schemaSha256": "ac792406bc914227"
+    },
+    {
+      "name": "browser_screenshot",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": true,
+      "schemaSha256": "4f9e96aa466d6834"
+    },
+    {
+      "name": "browser_upload",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "schemaSha256": "a470d5d06cc942ca"
+    },
+    {
+      "name": "browser_download",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "schemaSha256": "c8373cd7d269523d"
+    },
+    {
+      "name": "artifact_read",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": null,
+      "openWorldHint": false,
+      "schemaSha256": "45ca7392b0295807"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "at": "2026-09-27T14:53:55.871Z",
+  "url": "http://127.0.0.1:47811/index.html",
+  "steps": [
+    {
+      "title": "list tabs",
+      "ms": 591,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "[[\"active\",\"faviconUrl\",\"id\",\"targetId\",\"title\",\"url\",\"windowId\",\"focusedWindow\"],[\"active\",\"faviconUrl\",\"id\",\"targetId\",\"title\",\"url\",\"windowId\",\"focusedWindow\"],[\"active\",\"faviconUrl\",\"id\",\"targetId\",\"title\",\"url\",\"windowId\",\"focusedWindow\"]]\n30"
+        }
+      ]
+    },
+    {
+      "title": "open fixture",
+      "ms": 525,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "✔︎ Opened a new tab and set it active: tabs[0], page → connect to aside fixture (http://127.0.0.1:47811/index.html)\nhttp://127.0.0.1:47811/index.html connect to aside fixture\n# note: interactive (clickable / focusable) elements only.\n- title: \"connect to aside fixture\" [url=http://127.0.0.1:47811/index.html]\n- heading \"connect to aside 테스트 페이지\" [level=1]\n- text: \"이름\"\n- textbox \"이름\" [ref=e1]\n- button \"확인\" [ref=e2]\n- status: \"대기 중\"\n- link \"다음 페이지\" [ref=e3]"
+        }
+      ]
+    },
+    {
+      "title": "fill+click",
+      "ms": 411,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "@@ -2,4 +2,4 @@\n-- text: \"이름\"\n-- textbox \"이름\" [ref=e1]\n-- button \"확인\" [ref=e2]\n-- status: \"대기 중\"\n+- label: \"이름\"\n+- textbox \"이름\" [ref=e1]: \"홍길동\"\n+- button \"확인\" [ref=e2] [focused]\n+- status: \"입력값: 홍길동\"\n\n입력값: 홍길동"
+        }
+      ]
+    },
+    {
+      "title": "screenshot",
+      "ms": 20237,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "object 18517\nDisplayed image saved to: %USERPROFILE%\\.aside\\u\\0\\sessions\\2026-09-27_L6i1teemJ1B1C7BX\\tmp\\repl-display-RIIWs7CHJD5DTvWq.png [image/png]"
+        },
+        {
+          "type": "image",
+          "mimeType": "image/png",
+          "bytes": 24692
+        }
+      ]
+    },
+    {
+      "title": "page ids",
+      "ms": 25,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "[{\"url\":\"http://127.0.0.1:47811/index.html\",\"keys\":[\"cdp\",\"frameManager\",\"targetId\",\"modifierState\",\"mouse\",\"keyboard\",\"events\",\"browser\"]}]"
+        }
+      ]
+    },
+    {
+      "title": "close",
+      "ms": 122,
+      "isError": false,
+      "content": [
+        {
+          "type": "text",
+          "text": "closed 0"
+        }
+      ]
+    }
+  ]
+}

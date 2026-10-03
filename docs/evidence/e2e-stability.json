@@ -1,0 +1,810 @@
+{
+  "at": "2026-09-28T06:00:30.183Z",
+  "durationSeconds": 3600,
+  "elapsedSeconds": 3600,
+  "completedCycles": 20,
+  "result": "pass",
+  "error": null,
+  "samples": [
+    {
+      "phase": "cycle-1",
+      "elapsedSeconds": 2,
+      "rssBytes": 79884288,
+      "heapUsedBytes": 15364896,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 2
+    },
+    {
+      "phase": "cycle-2",
+      "elapsedSeconds": 3,
+      "rssBytes": 80089088,
+      "heapUsedBytes": 15811368,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 4
+    },
+    {
+      "phase": "cycle-3",
+      "elapsedSeconds": 4,
+      "rssBytes": 80154624,
+      "heapUsedBytes": 16243528,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 6
+    },
+    {
+      "phase": "cycle-4",
+      "elapsedSeconds": 5,
+      "rssBytes": 80523264,
+      "heapUsedBytes": 16689560,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 8
+    },
+    {
+      "phase": "cycle-5",
+      "elapsedSeconds": 6,
+      "rssBytes": 80588800,
+      "heapUsedBytes": 17148968,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 10
+    },
+    {
+      "phase": "cycle-6",
+      "elapsedSeconds": 7,
+      "rssBytes": 80654336,
+      "heapUsedBytes": 17559200,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 12
+    },
+    {
+      "phase": "cycle-7",
+      "elapsedSeconds": 9,
+      "rssBytes": 72179712,
+      "heapUsedBytes": 14368064,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 14
+    },
+    {
+      "phase": "cycle-8",
+      "elapsedSeconds": 10,
+      "rssBytes": 71389184,
+      "heapUsedBytes": 14380128,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 16
+    },
+    {
+      "phase": "cycle-9",
+      "elapsedSeconds": 11,
+      "rssBytes": 71757824,
+      "heapUsedBytes": 14878928,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 18
+    },
+    {
+      "phase": "cycle-10",
+      "elapsedSeconds": 12,
+      "rssBytes": 72364032,
+      "heapUsedBytes": 14517216,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 20
+    },
+    {
+      "phase": "cycle-11",
+      "elapsedSeconds": 13,
+      "rssBytes": 72814592,
+      "heapUsedBytes": 14972968,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 22
+    },
+    {
+      "phase": "cycle-12",
+      "elapsedSeconds": 14,
+      "rssBytes": 72998912,
+      "heapUsedBytes": 14649240,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 24
+    },
+    {
+      "phase": "cycle-13",
+      "elapsedSeconds": 15,
+      "rssBytes": 73035776,
+      "heapUsedBytes": 15125440,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 26
+    },
+    {
+      "phase": "cycle-14",
+      "elapsedSeconds": 16,
+      "rssBytes": 73035776,
+      "heapUsedBytes": 14836728,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 28
+    },
+    {
+      "phase": "cycle-15",
+      "elapsedSeconds": 18,
+      "rssBytes": 72777728,
+      "heapUsedBytes": 14485616,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 30
+    },
+    {
+      "phase": "cycle-16",
+      "elapsedSeconds": 19,
+      "rssBytes": 72933376,
+      "heapUsedBytes": 15028936,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 32
+    },
+    {
+      "phase": "cycle-17",
+      "elapsedSeconds": 20,
+      "rssBytes": 72933376,
+      "heapUsedBytes": 14723976,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 34
+    },
+    {
+      "phase": "cycle-18",
+      "elapsedSeconds": 21,
+      "rssBytes": 72687616,
+      "heapUsedBytes": 15309984,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 36
+    },
+    {
+      "phase": "cycle-19",
+      "elapsedSeconds": 21,
+      "rssBytes": 72802304,
+      "heapUsedBytes": 14918288,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 38
+    },
+    {
+      "phase": "cycle-20",
+      "elapsedSeconds": 23,
+      "rssBytes": 72921088,
+      "heapUsedBytes": 14666792,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 40
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 83,
+      "rssBytes": 72867840,
+      "heapUsedBytes": 14740672,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 41
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 143,
+      "rssBytes": 72876032,
+      "heapUsedBytes": 14808664,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 42
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 203,
+      "rssBytes": 72163328,
+      "heapUsedBytes": 14876528,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 43
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 263,
+      "rssBytes": 72192000,
+      "heapUsedBytes": 14949824,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 44
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 323,
+      "rssBytes": 72327168,
+      "heapUsedBytes": 15024576,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 45
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 383,
+      "rssBytes": 72327168,
+      "heapUsedBytes": 15092720,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 46
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 443,
+      "rssBytes": 72286208,
+      "heapUsedBytes": 15160408,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 47
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 503,
+      "rssBytes": 72286208,
+      "heapUsedBytes": 15228016,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 48
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 563,
+      "rssBytes": 72290304,
+      "heapUsedBytes": 15297080,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 49
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 623,
+      "rssBytes": 72376320,
+      "heapUsedBytes": 14568936,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 50
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 683,
+      "rssBytes": 72335360,
+      "heapUsedBytes": 14636656,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 51
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 743,
+      "rssBytes": 72339456,
+      "heapUsedBytes": 14705576,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 52
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 803,
+      "rssBytes": 72339456,
+      "heapUsedBytes": 14773232,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 53
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 863,
+      "rssBytes": 72339456,
+      "heapUsedBytes": 14840856,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 54
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 923,
+      "rssBytes": 72339456,
+      "heapUsedBytes": 14908480,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 55
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 984,
+      "rssBytes": 72339456,
+      "heapUsedBytes": 14976104,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 56
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1044,
+      "rssBytes": 72486912,
+      "heapUsedBytes": 15043984,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 57
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1104,
+      "rssBytes": 72187904,
+      "heapUsedBytes": 15125520,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 58
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1164,
+      "rssBytes": 72474624,
+      "heapUsedBytes": 15193144,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 59
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1224,
+      "rssBytes": 72507392,
+      "heapUsedBytes": 15271696,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 60
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1284,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 15341992,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 61
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1344,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 14600000,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 62
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1404,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 14669352,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 63
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1464,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 14739624,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 64
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1524,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 14809744,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 65
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1584,
+      "rssBytes": 72511488,
+      "heapUsedBytes": 14879096,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 66
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1644,
+      "rssBytes": 72515584,
+      "heapUsedBytes": 14950584,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 67
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1704,
+      "rssBytes": 72515584,
+      "heapUsedBytes": 15020840,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 68
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1764,
+      "rssBytes": 72515584,
+      "heapUsedBytes": 15090112,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 69
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1824,
+      "rssBytes": 72515584,
+      "heapUsedBytes": 15160136,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 70
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1884,
+      "rssBytes": 72519680,
+      "heapUsedBytes": 15230120,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 71
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 1944,
+      "rssBytes": 72519680,
+      "heapUsedBytes": 15299368,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 72
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2004,
+      "rssBytes": 72519680,
+      "heapUsedBytes": 15368608,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 73
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2065,
+      "rssBytes": 69632000,
+      "heapUsedBytes": 14615760,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 74
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2125,
+      "rssBytes": 68050944,
+      "heapUsedBytes": 14685000,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 75
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2185,
+      "rssBytes": 68050944,
+      "heapUsedBytes": 14754240,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 76
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2245,
+      "rssBytes": 68050944,
+      "heapUsedBytes": 14823608,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 77
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2305,
+      "rssBytes": 68050944,
+      "heapUsedBytes": 14892848,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 78
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2365,
+      "rssBytes": 60882944,
+      "heapUsedBytes": 14962088,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 79
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2425,
+      "rssBytes": 60887040,
+      "heapUsedBytes": 15031328,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 80
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2485,
+      "rssBytes": 60989440,
+      "heapUsedBytes": 15111216,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 81
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2545,
+      "rssBytes": 60989440,
+      "heapUsedBytes": 15178440,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 82
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2605,
+      "rssBytes": 60989440,
+      "heapUsedBytes": 15245664,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 83
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2665,
+      "rssBytes": 58445824,
+      "heapUsedBytes": 15312888,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 84
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2725,
+      "rssBytes": 58449920,
+      "heapUsedBytes": 15380136,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 85
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2785,
+      "rssBytes": 58486784,
+      "heapUsedBytes": 14601072,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 86
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2845,
+      "rssBytes": 58486784,
+      "heapUsedBytes": 14668296,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 87
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2905,
+      "rssBytes": 58490880,
+      "heapUsedBytes": 14735520,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 88
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 2965,
+      "rssBytes": 57790464,
+      "heapUsedBytes": 14804704,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 89
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3025,
+      "rssBytes": 57872384,
+      "heapUsedBytes": 14873864,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 90
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3085,
+      "rssBytes": 57901056,
+      "heapUsedBytes": 14941088,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 91
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3145,
+      "rssBytes": 57901056,
+      "heapUsedBytes": 15008312,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 92
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3206,
+      "rssBytes": 57901056,
+      "heapUsedBytes": 15075568,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 93
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3266,
+      "rssBytes": 56950784,
+      "heapUsedBytes": 15142792,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 94
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3326,
+      "rssBytes": 57012224,
+      "heapUsedBytes": 15210016,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 95
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3386,
+      "rssBytes": 56983552,
+      "heapUsedBytes": 15277240,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 96
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3446,
+      "rssBytes": 56983552,
+      "heapUsedBytes": 15344496,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 97
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3506,
+      "rssBytes": 57004032,
+      "heapUsedBytes": 14603776,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 98
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3566,
+      "rssBytes": 55869440,
+      "heapUsedBytes": 14671000,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 99
+    },
+    {
+      "phase": "soak",
+      "elapsedSeconds": 3600,
+      "rssBytes": 55930880,
+      "heapUsedBytes": 14745560,
+      "activeHandles": 4,
+      "runningJobs": 0,
+      "pendingApprovals": 0,
+      "asideReplCalls": 100
+    }
+  ]
+}

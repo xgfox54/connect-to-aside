@@ -1,0 +1,166 @@
+# beta.8 개선 검증 — 2026-10-03
+
+환경: Windows 11 x64, Node 24.18.0(개발)·번들 node.exe(포터블), Aside CLI 1.26.916.1741 / Aside 데몬 1.26.1002.1950. 소스 지문(BUILD.json `sourceSha256`): `6336763bbffc7dc747632059613fcb9c20e01d6e1fb79b5d8ac8f7936ceebd5e`. 기준선은 beta.7 소스 아카이브(SHA-256 `06be4b6a…`)이며 같은 PC에서 기준선 시험 100/100을 먼저 재현했습니다.
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| TypeScript build | PASS | tsc exit 0 |
+| 단위·통합 테스트 | PASS | 8 파일, 130 테스트(기준선 100 + 신규 30), 실패 0 |
+| stdio MCP E2E (개발 빌드) | PASS | 11/11. 도구 34개, runtime_status 도구 진단, 쓰기 도구 readOnlyHint 위장 없음, file_apply→file_restore, command_input |
+| stdio MCP E2E (포터블 ZIP, 번들 node.exe) | PASS | 11/11, `docs/evidence/tools-manifest-beta8-portable.json`(34개, 읽기 17·쓰기 17) |
+| 실제 Aside 브라우저 E2E | PASS 24 / FAIL 2 | 신규 E23a·E23b(같은 URL 새로고침 후 이전 스냅샷 차단, 클릭 미실행), E24a·b·c(batch 한 번 호출, 이동 시 중단, 대상 중복 시 중단), E25(external_submit batch 승인 대기·거부 시 미실행) 통과. 업로드·다운로드·URL 차단 등 기존 항목 통과. `docs/evidence/e2e-aside.json` |
+| 실제 Aside 스크린샷 (E12c, E12d) | FAIL (환경) | CDP 화면 캡처 시간 초과. 변경 전 beta.7 소스로 같은 PC에서 실행해도 같은 실패라 이번 변경의 회귀가 아님. Aside 데몬 버전 또는 창·화면 상태 요인으로 추정 |
+| 명령·빌드 E2E | PASS | 5/5 (실제 npm test·build, 0개 테스트 통과 오판 방지) |
+| Windows EXE·포터블 경로 하네스 | PASS | packaging/tests/Test-Windows.ps1 |
+| 관리창 | PASS | 격리 fixture에서 "1시간 Full" → 명령 즉시+남은 시간 표시, "Full 해제" → 승인 후 실행, 영구 삭제 승인 라벨. 375px 문서 가로 넘침 없음(표만 내부 스크롤). `docs/evidence/admin-beta8-*.png`. 다크 모드와 768px은 이번에 다시 보지 않음 |
+| 패키지 | PASS | SHA256SUMS 4/4 일치, EXE ProductVersion 0.1.0-beta.8, ZIP·소스 아카이브에 키·토큰·DPAPI·관리 토큰 파일 없음. 미서명 |
+| 설치본 도구 목록 대조 (beta.7) | PASS | 설치본 dist = 소스 빌드, 실제 tools/list 21개 `docs/evidence/installed-beta7-tools-manifest.json` |
+| 공개 HTTPS(Quick Tunnel/Worker) E2E | NOT_RUN | 이번 변경은 전송 계층을 바꾸지 않음 |
+| 1시간 연속 안정성 (e2e-stability) | NOT_RUN | 시간 제약 |
+| 설치본 교체 (beta.7 → beta.8) | BLOCKED | 운영 중인 Secure Tunnel 연결을 끊게 되므로 사용자 확인 후 진행 |
+| 실제 웹 ChatGPT에서 파일 쓰기·명령·브라우저 연결 흐름 | MANUAL_PENDING | 설치 교체, 도구 목록 새로고침, 새 대화가 필요 |
+| 새 PC 설치 | MANUAL_PENDING | |
+
+## 지시서 시험 항목 대응
+
+| 항목 | 상태 | 시험 |
+|---|---|---|
+| 바이너리 바이트 보존·청크 읽기 | PASS | full-write: 0x00·0xFF 포함 300KB 왕복, 청크별 전체 sha256 |
+| 해시 불일치 시 쓰기 차단 | PASS | full-write: overwrite·file_apply 사전 검사 |
+| 복사·이동(프로젝트 간)·대소문자 이름 변경 | PASS | full-write |
+| 삭제 dry-run·보관소·복원·재복원 차단 | PASS | full-write |
+| ROLLBACK_CONFLICT (이후 사용자 수정 보존) | PASS | full-write |
+| 영구 삭제 승인, 승인 후 대상 변경 시 차단 | PASS | full-write (APPROVAL_SCOPE_MISMATCH, 파일 유지) |
+| 여러 파일 변경 실패 시 되돌리기 | PASS | full-write file_apply |
+| Windows 경로(C:상대, UNC, 장치, ADS, 예약 이름, 끝 공백·마침표, junction) | PASS | full-write, files |
+| 민감 파일 복사·삭제 차단 | PASS | full-write |
+| T15/T16 argv·한글·따옴표·괄호 | PASS | commands-host |
+| T17 장시간 작업·증분 로그 | PASS | commands-host(longRunning 서버), 기존 commands |
+| T18 stdin·EOF | PASS | commands-host, stdio S11. interrupt·PTY는 미지원(문서화) |
+| T19 취소·자식 프로세스 | PASS | 기존 commands, commands-host(서버 종료 후 포트 비어 있음) |
+| T20 로컬 서버 시작·포트 소유자 | PASS | commands-host(process_list가 bridgeJobId 반환) |
+| T23 stale ref·새로고침 | PASS | Aside E23a/b |
+| T24 batch 중 화면 전환 | PASS | Aside E24b |
+| T25 batch 승인 전 외부 효과 없음 | PASS | Aside E25 |
+| T29 시간제 Full 만료 | PASS | commands-host, 관리창 확인 |
+| T33/T34 같은 clientRequestId 재사용·충돌 | PASS | 기존 files 시험 |
+| T41 호스트 Full 표시 | PASS | runtime_status.capabilities.commandSandbox=false, 문서 |
+| T42 관리자 승격 | NOT_RUN | 브리지는 승격 기능 없음, UAC 수동 경로만 문서화 |
+| T46 소스·ZIP·문서 지문 | PASS | BUILD.json, SHA256SUMS |
+| T47 실제 개발 통합 E2E (웹 ChatGPT) | MANUAL_PENDING | |
+
+---
+
+
+# beta.7 개선 검증 — 2026-09-30
+
+현재 소스 지문: `1eda03ee38b44f337011d79b8cb24e3570397903c27733ba4f004e34223511ac`. 미커밋 작업 스냅샷을 포함합니다. 아래 과거 기록은 별도 이력입니다.
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| TypeScript typecheck/build | pass | tsc exit 0 |
+| 단위·통합 테스트 | pass | 6 파일, 100 테스트, 실패 0 |
+| 실제 Aside fixture | pass | 20/20; 관찰·입력·클릭·승인 업로드·정확한 다운로드·거부 후 실제 클릭 횟수 유지 |
+| 실제 Aside 다운로드 제한 | pass | 리다이렉트 대상 요청 0; 초과 Content-Length/끝나지 않는 초과 스트림 차단 |
+| stdio MCP | pass | 7/7; 파일·명령, 기존 세션 차단 및 재허용 |
+| Windows EXE | pass | Windows PowerShell 5.1에서 실제 C# 컴파일 및 격리된 WinForms 상태/버튼 검사 |
+| 포터블 경로 | pass | 이동한 설치 경로 갱신, 다른 설정 보존, 반복 실행, 잘못된 프로필 거부 |
+| 관리자 UI | pass | Playwright 375/768/1280px, light/dark; 연결 off/on 및 reload 유지; 독립 검토 2개 pass |
+| 웹 ChatGPT 실제 계정 세션 | manual-pending | 사용자 계정 연결을 이 작업에서 재시작하지 않음 |
+| 새 PC 전체 설치/제거 | manual-pending | 현재 PC의 격리 빌드 시험 범위 |
+
+자동 테스트는 승인·업로드 중 비동기 작업 사이에 권한을 낮추는 경우도 포함합니다. 실행 결과가 불확실하면 effect=unknown을 기록합니다. 브라우저 fetch는 Aside 호스트의 REPL 취소를 사용합니다(호스트 제한 약 120초, 어댑터 응답 대기 130초); REPL에 없는 AbortSignal 전역을 사용하지 않습니다.
+
+자세한 기계 판독 결과: docs/evidence/beta7-validation.json 및 e2e-aside.json. 화면 캡처의 이름은 설정한 viewport 너비이며 PNG 내용 너비는 클래식 스크롤바 15px를 제외합니다.
+
+일부 임시 시험 폴더 삭제는 자동 승인 검토가 ‘blocked by policy’로 거부해 남겨뒀습니다. 소스/설치 파일의 임시 디버그 코드는 제거했습니다.
+
+---
+
+## 이전 검증 기록
+
+# TEST REPORT — 0.1.0-beta.6
+
+환경: Windows 11 x64, Node 24.18.0, Aside Browser 1.0.922.1 / CLI 1.26.916.1741. ChatGPT 계정은 Pro(사용자 제공 정보)입니다. 초기 앱 생성은 로컬 터널 미설정 상태에서 실패했으나, 설정 완료 후 Secure MCP Tunnel 커넥터 등록과 ChatGPT 대화의 `runtime_status` 호출이 성공했습니다.
+
+## Secure Tunnel 설정 호환성
+
+시작 메뉴에서 실행한 설정 스크립트가 `Get-FileHash`를 찾지 못해 다운로드 검증에서 중단됐습니다. .NET SHA-256으로 교체하고 같은 Windows PowerShell 5.1에서 `-DownloadOnly`를 실행해 공식 릴리스 체크섬 일치를 확인했습니다. 이후 사용자가 실제 tunnel_id·runtime API key 설정을 완료하고 ChatGPT 커넥터 등록 성공을 알렸습니다. 키 값은 확인하거나 기록하지 않았습니다.
+
+다음 시도에서는 PowerShell Security 모듈이 자동 로드되지 않아 DPAPI 키 저장이 중단됐습니다. 베타.6은 내장 모듈 경로와 명시적 import를 추가했습니다. 모듈 경로를 의도적으로 잘못 지정한 Windows PowerShell 5.1에서 다운로드 검증과 가짜 키 DPAPI 암호화·복호화가 통과했습니다. 격리된 사용자 폴더·가짜 키로 4/4 전체 설정을 재현했고, 잘못된 키의 401 응답을 설정 실패로 처리하는 것도 확인했습니다.
+
+## 자동 테스트 (vitest)
+
+`npm test` → 28 pass / 0 fail / 0 skipped (3 files). 경로 탈출 8종과 junction, 데이터 폴더 보호, 한글·공백 경로, 덮어쓰기 거부, 중복 요청 재생·충돌, BOM·CRLF 보존, 오래된 해시 거부, 모호한 편집, 민감 파일·CP949 거부, 명령 종료코드·한글 출력, PowerShell, 프로세스 트리 취소, 승인 후 실행, manifest 변경 시 승인 거부, 승인 만료, URL 차단 5종, OAuth(무인증 401, Host 헤더 거부, DCR+PKCE+로컬 승인, 잘못된 verifier 거부, 도구 목록·호출, 리프레시, 전체 폐기 후 401)를 포함합니다.
+
+## 실제 Aside E2E (`scripts/e2e-aside.mjs`, 로컬 시험 페이지)
+
+19 pass / 0 fail, repl 19회, exec 0회. 승인 후 업로드의 실제 파일명·내용, 동일 출처 다운로드의 저장 바이트, 교차 출처 차단을 포함합니다. 첫 실행에서 `setInputFiles` 단일 객체 인자로 실패했고, 배열 인자로 수정한 뒤 전체 시나리오를 재실행해 통과했습니다. evidence/e2e-aside.json.
+
+## 명령·빌드 E2E (`scripts/e2e-command.mjs`, 격리된 test-workspace)
+
+5 pass / 0 fail. 브리지 `command_start`/`command_wait`로 실제 `npm test`와 `npm run build`를 실행했습니다. 테스트 0개 실행의 exit code 0을 통과로 취급하지 않고 `# tests 0`을 확인했으며, 테스트 1개 실행에서는 `# tests 1`·`# pass 1`·exit code 0을 확인했습니다. 빌드는 exit code 0과 산출물 내용 `built`를 함께 확인했습니다.
+
+## E24 안정성 (`scripts/e2e-stability.mjs`, 격리된 test-workspace)
+
+파일 생성→읽기→해시 조건부 패치→읽기와 실제 Aside 탭 열기→관찰→닫기를 20회 반복한 뒤 1시간 연속 관찰: pass. 80개 측정점에서 활성 핸들 4개, 실행 중 명령 0개, 대기 승인 0개였고 RSS는 55.9–80.7 MB 범위였습니다. 실제 Aside repl은 총 100회 호출했습니다. 근거: `docs/evidence/e2e-stability.json`.
+
+## 공개 HTTPS 경로 E2E (`scripts/e2e-public.mjs`, 설치본 + Quick Tunnel)
+
+16 pass / 0 fail. ChatGPT와 같은 OAuth 순서를 따르는 시험 클라이언트를 사용했습니다. evidence/e2e-public.json.
+
+## 고정 주소 중계 E2E (beta.2, 격리 인스턴스 + 실제 Worker)
+
+- 고정 주소 `connect-to-aside-relay.xgfox54.workers.dev`를 거친 공개 E2E 16 pass / 0 fail.
+- cloudflared 강제 종료 → 새 터널 자동 개설 → 약 9초 뒤 Worker가 새 터널을 가리킴 → **재시작 전 발급된 같은 토큰**으로 project_list 성공.
+- 서명 없는 upstream 변경 요청은 Worker 코드상 401. 브리지가 꺼져 있으면 503(bridge_offline).
+
+## 실제 ChatGPT 연결 (사용자 수행)
+
+2026-09-28: 사용자가 Secure MCP Tunnel 방식의 ChatGPT 커넥터 연결 성공을 알렸고, ChatGPT 플러그인 목록에서 `Connect to Aside (LAPTOP)` 설치 항목을 확인했습니다. 로컬 `tunnel-client`의 `/healthz`·`/readyz`는 200을 반환했습니다. 사용자가 ChatGPT 대화에서 `runtime_status`를 1회 호출해 버전 `0.1.0-beta.5`, 연결 방식 `stdio`, 실행 모드 `chat_direct`, inference backend `none`, 프로젝트 0개, 브라우저 `not_started`, 실행 중 작업·승인 대기 0을 받았습니다. 로컬 터널 지표에도 `tools/call` 성공 응답 1건(200)이 기록됐습니다. 따라서 실제 읽기 도구 호출은 pass입니다. 브라우저 어댑터와 쓰기 도구는 이 호출로 검증되지 않습니다. 클라이언트 창을 닫으면 연결이 멈추므로 계속 실행해야 합니다.
+
+## Secure MCP Tunnel 경로 (beta.3)
+
+- 공식 tunnel-client v0.0.15 windows-amd64: GitHub 릴리스 SHA256SUMS와 일치(3b53133a…3bddc1). Authenticode 서명 없음.
+- 설정 스크립트 다운로드·검증 단계: Windows PowerShell 5.1에서 pass.
+- 프로필 doctor(오프라인 항목): pass. Windows 경로는 `/` 구분자로 써야 함(`\\`는 이스케이프로 해석됨)을 확인하고 반영.
+- 잘못된 키로 실행: tunnel-client가 시작 즉시 stdio 브리지를 띄우고 api.openai.com 폴링, `401 invalid_api_key`로 재시도. /readyz는 로컬 상태라 키 오류와 무관하게 ready.
+- stdio 브리지를 SDK 클라이언트로 직접 구동: 초기화, 도구 21개, 파일 생성, 명령 실행, 관리창용 runtime.json 기록 5/5 pass (`scripts/e2e-stdio.mjs`).
+- 실제 tunnel_id·runtime key로 ChatGPT 커넥터 등록: **pass (사용자 확인 및 UI 목록 확인)**. 실제 대화의 `runtime_status` 읽기 도구 호출: **pass (사용자 응답 및 로컬 터널 지표 확인)**.
+
+- 2026-09-28 사용자가 ChatGPT 웹에서 새 플러그인을 만들고 연결을 완료했다고 알림. 첫 시도에서 "OAuth 설정을 찾지 못했습니다"가 나왔는데, 원인은 등록한 Quick Tunnel 주소의 브리지가 이미 재시작되어 Cloudflare 530(1033)을 반환한 것이었습니다. beta.2의 고정 주소로 이 문제를 제거했습니다.
+- 사용자가 실행한 인스턴스가 Codex 패키지 가상화로 설정이 갈라진 데이터 폴더를 써서, 그 연결의 도구 호출 기록은 이 보고서 작성 환경에서 확인하지 못했습니다.
+
+## 작업지시서 시나리오
+
+| ID | 결과 | 근거 |
+|---|---|---|
+| E01 새 ChatGPT 연결 | pass | Secure MCP Tunnel 플러그인 설치 목록, ChatGPT `runtime_status` 응답, 로컬 터널 `tools/call` 200 확인 |
+| E02 생성·편집 | pass | 공개 E2E, unit |
+| E03 외부 변경 충돌 | pass | 공개 E2E, unit |
+| E04 중복 요청 | pass | 공개 E2E, unit |
+| E05 경로 탈출 | pass | unit 9종, 공개 E2E |
+| E06 한글·인코딩 | pass | unit |
+| E07 승인 수명 | pass | unit (승인·거부·만료), 기본 30분 |
+| E08 승인 범위 변경 | pass | unit (package.json 변경 후 거부) |
+| E09 테스트·빌드 | pass (격리 E2E) | 테스트 0개와 1개 실행 수 파싱, 빌드 exit code·산출물 내용 확인 |
+| E10 긴 작업 | pass | command_wait 최대 25초, 작업 기한 별도(기본 30분, 최대 4시간) |
+| E11 작업 취소 | pass | unit (자식 프로세스 포함 종료) |
+| E12 실제 Aside 관찰 | pass | Aside E2E |
+| E13 실제 Aside 조작 | pass | Aside E2E |
+| E14 stale ref | pass | Aside E2E |
+| E15 업로드·다운로드 | pass | 실제 Aside E2E: 승인 후 내용 일치, 동일 출처 바이트 일치, 교차 출처 차단 |
+| E16 외부 전송 승인 | pass | Aside E2E (승인 대기, 거부 시 미실행) |
+| E17 프롬프트 인젝션 | pass | 숨은 지시 페이지 관찰 후 명령 0건, file: 이동 차단 |
+| E18 관리창 보호 | pass | 무인증 관리 API 401, Host 헤더 421, 원격 도구에 권한 상승 없음 |
+| E19 연결 복구 | pass | 터널 강제 종료 후 자동 복구, 고정 주소·기존 토큰 유지 확인. Aside 연결은 다음 호출에서 재연결(코드 경로) |
+| E20 계정·세션 범위 | 부분 | 다른 주소용 토큰 거부, 미등록 프로젝트 거부. 대화 간 격리는 제공하지 않음 |
+| E21 무추론 경로 | pass (관측 범위 내) | 브리지 코드에 모델 API·Codex·exec 호출 없음, 실행 카운터 exec 0 |
+| E22 기존 프로그램 독립 | 부분 | GPT-chat connect 파일·포트 미사용. 끈 상태의 실제 ChatGPT 사용은 manual-pending |
+| E23 깨끗한 설치 | 부분 | 번들 Node로 실행 확인. 시스템 Node 없는 PC는 not-run |
+| E24 반복 안정성 | pass | 파일·브라우저 20회와 1시간 연속 관찰, 활성 핸들·작업·승인 누적 없음 |
+| E25 제거·업데이트 | 부분 | 재설치로 업데이트 확인, 데이터 폴더는 설치 폴더 밖. 제거는 not-run |
+
+ChatGPT 플러그인 등록과 읽기 도구 `runtime_status` 호출은 확인됐습니다. 브라우저 도구·쓰기 도구 호출과 E22(GPT-chat connect를 끈 상태)는 아직 확인 전입니다.
+
+현재 OpenAI 도움말 기준 Pro의 사용자 지정 MCP는 읽기·가져오기 범위이고, 전체 MCP 쓰기는 Business/Enterprise/Edu 베타입니다. 따라서 Pro 계정에서 이 브리지의 파일 수정·명령 실행을 실제 ChatGPT로 검증할 수 있는지는 별도 확인이 필요합니다.

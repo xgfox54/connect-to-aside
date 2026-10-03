@@ -1,0 +1,59 @@
+{
+  "at": "2026-09-30T02:28:21.513Z",
+  "build": {
+    "version": "0.1.0-beta.7",
+    "sourceSha256": "1eda03ee38b44f337011d79b8cb24e3570397903c27733ba4f004e34223511ac",
+    "node": "v24.18.0"
+  },
+  "typecheck": "pass",
+  "automatedTests": {
+    "files": 6,
+    "passed": 100,
+    "failed": 0
+  },
+  "asideE2E": {
+    "passed": 20,
+    "failed": 0,
+    "source": "e2e-aside.json"
+  },
+  "stdioE2E": {
+    "passed": 7,
+    "failed": 0,
+    "connectionSwitch": "blocked and restored same session"
+  },
+  "windows": {
+    "compile": "pass",
+    "trayStatus": "pass isolated WinForms harness",
+    "portableProfile": "pass relocation/preservation/idempotence/rejection"
+  },
+  "browserDownload": {
+    "runtime": "actual Aside repl",
+    "sameOriginExactBytes": true,
+    "redirectTargetRequests": 0,
+    "oversizeHeader": "blocked",
+    "oversizeStream": "blocked",
+    "abort": "Aside host REPL cancellation; no AbortSignal global"
+  },
+  "adminUi": {
+    "viewports": [
+      375,
+      768,
+      1280
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "documentOverflow": false,
+    "toggleOffPersistsAfterReload": true,
+    "toggleOnRestores": true,
+    "independentVisualReview": "pass",
+    "independentIntegrityReview": "pass"
+  },
+  "limitations": [
+    "Actual web ChatGPT account session not rerun for beta.7",
+    "New PC installation not performed",
+    "Installed user app and credentials not modified",
+    "Some disposable debug temp directories retained after automatic cleanup denial"
+  ]
+}

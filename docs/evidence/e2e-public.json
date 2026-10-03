@@ -1,0 +1,102 @@
+{
+  "at": "2026-09-27T16:00:47.047Z",
+  "host": "<random>.xgfox54.workers.dev",
+  "results": [
+    {
+      "id": "P1",
+      "name": "dynamic client registration over public HTTPS",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "P2",
+      "name": "consent page shows a user code",
+      "result": "pass",
+      "detail": "PP9-S5M"
+    },
+    {
+      "id": "P3",
+      "name": "same code is pending in the local admin API",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "P4",
+      "name": "token issued after local approval",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "P5",
+      "name": "initialize returns server instructions",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "E01",
+      "name": "project_list through the tunnel",
+      "result": "pass",
+      "detail": "999ms"
+    },
+    {
+      "id": "E02a",
+      "name": "file_create",
+      "result": "pass",
+      "detail": "ffeda24a59ad3c06ae51f43ff8280671c38ef78a4e6baef9278f74644f286ad3"
+    },
+    {
+      "id": "E02b",
+      "name": "read -> hash-conditional patch -> read",
+      "result": "pass",
+      "detail": "+수정된 줄 |  "
+    },
+    {
+      "id": "E03",
+      "name": "stale hash refused over the tunnel",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "E04",
+      "name": "duplicate clientRequestId applied once",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "E05",
+      "name": "path escape refused",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "E09a",
+      "name": "command_start + command_wait",
+      "result": "pass",
+      "detail": "node v24.18.0"
+    },
+    {
+      "id": "E09b",
+      "name": "PowerShell script through the tunnel",
+      "result": "pass",
+      "detail": "4"
+    },
+    {
+      "id": "E12x",
+      "name": "browser_tabs through the tunnel (real Aside)",
+      "result": "pass",
+      "detail": "visible=2 hidden=1"
+    },
+    {
+      "id": "E21x",
+      "name": "runtime counters: no Aside agent calls",
+      "result": "pass",
+      "detail": "{\"repl\":1}"
+    },
+    {
+      "id": "P6",
+      "name": "21 tools; write tools lack readOnlyHint",
+      "result": "pass",
+      "detail": "readOnly=13"
+    }
+  ]
+}

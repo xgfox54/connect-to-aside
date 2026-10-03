@@ -1,0 +1,19 @@
+{
+  "collectedAt": "2026-09-28T00:25:37.4928912+09:00",
+  "os": "Microsoft Windows NT 10.0.26200.0",
+  "arch": "AMD64",
+  "node": "v24.18.0",
+  "npm": "11.16.0",
+  "git": "git version 2.55.0.windows.3",
+  "asideCli": "1.26.916.1741",
+  "asideBrowser": "1.0.922.1",
+  "asideCliSignature": "Valid",
+  "cloudflaredFound": true,
+  "tunnelClientFound": false,
+  "gptChatConnectRunning": true,
+  "ports": {
+    "gptChatConnect": 7979,
+    "connectToAside": 47900,
+    "admin": 47901
+  }
+}

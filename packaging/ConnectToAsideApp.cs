@@ -1,0 +1,327 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Management;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        bool firstInstance;
+        using (var mutex = new Mutex(true, "Local\\ConnectToAsideApp", out firstInstance))
+        using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\ConnectToAsideAppShow"))
+        {
+            if (!firstInstance)
+            {
+                showSignal.Set();
+                return;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            var window = new ConnectionWindow();
+            var registration = ThreadPool.RegisterWaitForSingleObject(showSignal, delegate
+            {
+                if (window.IsHandleCreated && !window.IsDisposed) window.BeginInvoke(new Action(window.RestoreWindow));
+            }, null, -1, false);
+            try { Application.Run(window); }
+            finally { registration.Unregister(null); }
+        }
+    }
+}
+
+internal enum LocalTunnelState { Stopped, Starting, Running }
+
+internal sealed class ConnectionWindow : Form
+{
+    private readonly Label status = new Label();
+    private readonly Label detail = new Label();
+    private readonly Button connect = new Button();
+    private readonly Button disconnect = new Button();
+    private readonly Button admin = new Button();
+    private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    private readonly NotifyIcon tray = new NotifyIcon();
+    private readonly ToolStripMenuItem trayStatus = new ToolStripMenuItem();
+    private readonly ToolStripMenuItem trayConnect = new ToolStripMenuItem("연결 켜기");
+    private readonly ToolStripMenuItem trayDisconnect = new ToolStripMenuItem("연결 끄기");
+    private Process tunnel;
+    private string lastError = "";
+    private bool checking;
+    private bool closing;
+    private bool exiting;
+
+    internal ConnectionWindow()
+    {
+        Text = "Connect to Aside";
+        ClientSize = new Size(510, 245);
+        MinimumSize = new Size(510, 285);
+        MaximizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        Font = new Font("Malgun Gothic", 10F);
+        BackColor = Color.FromArgb(246, 248, 250);
+        AutoScaleMode = AutoScaleMode.Dpi;
+
+        var title = new Label { Text = "Connect to Aside", Font = new Font(Font.FontFamily, 16F, FontStyle.Bold), Location = new Point(24, 20), Size = new Size(450, 34) };
+        status.Location = new Point(24, 67);
+        status.Size = new Size(450, 30);
+        status.Font = new Font(Font.FontFamily, 12F, FontStyle.Bold);
+        detail.Location = new Point(24, 103);
+        detail.Size = new Size(460, 54);
+        detail.ForeColor = Color.FromArgb(80, 96, 111);
+
+        connect.Text = "연결 켜기";
+        connect.SetBounds(24, 170, 130, 40);
+        connect.Click += delegate { StartTunnel(); };
+        disconnect.Text = "연결 끄기";
+        disconnect.SetBounds(165, 170, 130, 40);
+        disconnect.Click += delegate { StopTunnel(); };
+        admin.Text = "관리 페이지 열기";
+        admin.SetBounds(306, 170, 178, 40);
+        admin.Click += async delegate { await OpenAdmin(); };
+        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin });
+
+        tray.Icon = SystemIcons.Application;
+        tray.Text = "Connect to Aside";
+        tray.Visible = true;
+        tray.DoubleClick += delegate { RestoreWindow(); };
+        trayStatus.Enabled = false;
+        trayConnect.Click += delegate { StartTunnel(); };
+        trayDisconnect.Click += delegate { StopTunnel(); };
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(trayStatus);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("창 열기", null, delegate { RestoreWindow(); });
+        menu.Items.Add(trayConnect);
+        menu.Items.Add(trayDisconnect);
+        menu.Items.Add("관리 페이지 열기", null, async delegate { await OpenAdmin(); });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("완전히 종료", null, delegate { exiting = true; Close(); });
+        tray.ContextMenuStrip = menu;
+
+        timer.Interval = 2000;
+        timer.Tick += async delegate { await RefreshStatus(); };
+        Shown += delegate { timer.Start(); StartTunnel(); };
+        Resize += delegate { if (WindowState == FormWindowState.Minimized) HideToTray(); };
+        FormClosing += delegate(object sender, FormClosingEventArgs e)
+        {
+            if (!exiting && e.CloseReason != CloseReason.WindowsShutDown)
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
+            closing = true;
+            timer.Stop();
+            StopTunnel();
+            tray.Visible = false;
+            tray.Dispose();
+        };
+    }
+
+    private void HideToTray()
+    {
+        ShowInTaskbar = false;
+        Hide();
+    }
+
+    internal void RestoreWindow()
+    {
+        ShowInTaskbar = true;
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    private static bool Ready()
+    {
+        try
+        {
+            var request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:47920/readyz");
+            request.Timeout = 800;
+            request.ReadWriteTimeout = 800;
+            using (var response = (HttpWebResponse)request.GetResponse())
+                return response.StatusCode == HttpStatusCode.OK;
+        }
+        catch (WebException) { return false; }
+    }
+
+    private bool Owned()
+    {
+        return tunnel != null && !tunnel.HasExited;
+    }
+
+    internal static LocalTunnelState ClassifyLocalState(bool ready, bool running)
+    {
+        return !running ? LocalTunnelState.Stopped : ready ? LocalTunnelState.Running : LocalTunnelState.Starting;
+    }
+
+    private void ShowStatus(bool ready)
+    {
+        if (closing || IsDisposed) return;
+        var owned = Owned();
+        var external = !owned && FindTunnelClient() != 0;
+        connect.Enabled = !owned && !external;
+        disconnect.Enabled = owned || external;
+        trayConnect.Enabled = connect.Enabled;
+        trayDisconnect.Enabled = disconnect.Enabled;
+        var localState = ClassifyLocalState(ready, owned || external);
+        if (localState == LocalTunnelState.Running)
+        {
+            status.Text = external ? "로컬 터널 실행 중 (다른 창)" : "로컬 터널 실행 중";
+            status.ForeColor = Color.FromArgb(150, 91, 0);
+            detail.Text = "원격 인증·연결은 아직 확인되지 않았습니다.\nChatGPT에서 도구를 호출해 연결을 확인하세요.";
+        }
+        else if (localState == LocalTunnelState.Starting)
+        {
+            status.Text = external ? "로컬 상태 확인 중 (다른 창)" : "로컬 상태 확인 중…";
+            status.ForeColor = Color.FromArgb(150, 91, 0);
+            detail.Text = "로컬 준비 응답을 받지 못했습니다.\n원격 인증·연결 상태도 확인되지 않았습니다.";
+        }
+        else
+        {
+            status.Text = "연결 꺼짐";
+            status.ForeColor = Color.FromArgb(146, 46, 46);
+            detail.Text = lastError.Length == 0 ? "'연결 켜기'를 누르면 다시 시작합니다." : lastError;
+        }
+        if (lastError.Length != 0 && localState != LocalTunnelState.Stopped)
+            detail.Text = "터널 오류: " + lastError;
+        trayStatus.Text = status.Text;
+        tray.Text = "Connect to Aside - " + status.Text;
+    }
+
+    private async Task RefreshStatus()
+    {
+        if (checking || closing) return;
+        checking = true;
+        try { ShowStatus(await Task.Run(() => Ready())); }
+        finally { checking = false; }
+    }
+
+    private void StartTunnel()
+    {
+        if (Owned()) return;
+        if (FindTunnelClient() != 0) { ShowStatus(Ready()); return; }
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var script = Path.Combine(baseDir, "secure-tunnel", "run-secure-tunnel.ps1");
+        var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".connect-to-aside");
+        if (!File.Exists(script) || !File.Exists(Path.Combine(dataDir, "bin", "tunnel-client.exe")) ||
+            !File.Exists(Path.Combine(dataDir, "tunnel-profile.yaml")) || !File.Exists(Path.Combine(dataDir, "tunnel-api-key.dpapi")))
+        {
+            lastError = "Secure Tunnel 설정이 없습니다. 시작 메뉴에서 'connect to aside Secure Tunnel 설정'을 먼저 실행하세요.";
+            ShowStatus(false);
+            return;
+        }
+        var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        var start = new ProcessStartInfo(powershell, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"");
+        start.WorkingDirectory = baseDir;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        tunnel = new Process { StartInfo = start, EnableRaisingEvents = true };
+        tunnel.OutputDataReceived += delegate { };
+        tunnel.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!String.IsNullOrWhiteSpace(e.Data)) lastError = e.Data; };
+        tunnel.Exited += delegate { if (!closing && IsHandleCreated) BeginInvoke(new Action(async delegate { await RefreshStatus(); })); };
+        try
+        {
+            lastError = "";
+            tunnel.Start();
+            tunnel.BeginOutputReadLine();
+            tunnel.BeginErrorReadLine();
+            ShowStatus(false);
+        }
+        catch (Exception e)
+        {
+            tunnel.Dispose();
+            tunnel = null;
+            lastError = "시작 실패: " + e.Message;
+            ShowStatus(false);
+        }
+    }
+
+    private void StopTunnel()
+    {
+        if (!Owned() && FindTunnelClient() == 0) return;
+        int pid;
+        try { pid = Owned() ? tunnel.Id : FindTunnelClient(); }
+        catch (Exception e) { lastError = "연결 프로세스 확인 실패: " + e.Message; ShowStatus(Ready()); return; }
+        if (pid == 0)
+        {
+            lastError = "이 PC의 Secure Tunnel 프로세스를 찾지 못했습니다.";
+            ShowStatus(Ready());
+            return;
+        }
+        var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe"), "/PID " + pid + " /T /F");
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        try
+        {
+            using (var killer = Process.Start(start))
+            {
+                killer.StandardOutput.ReadToEnd();
+                var error = killer.StandardError.ReadToEnd();
+                if (!killer.WaitForExit(5000) || killer.ExitCode != 0) throw new InvalidOperationException(error.Length == 0 ? "터널 프로세스가 종료되지 않았습니다." : error);
+            }
+            if (tunnel != null && !tunnel.WaitForExit(3000)) throw new InvalidOperationException("터널 실행 스크립트가 종료되지 않았습니다.");
+            if (Ready()) throw new InvalidOperationException("터널이 아직 응답 중입니다.");
+            lastError = "";
+        }
+        catch (Exception e) { lastError = "종료 실패: " + e.Message; }
+        if (!closing) ShowStatus(Ready());
+    }
+
+    private static int FindTunnelClient()
+    {
+        var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".connect-to-aside", "tunnel-profile.yaml");
+        using (var search = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='tunnel-client.exe'"))
+        {
+            foreach (ManagementObject process in search.Get())
+            {
+                using (process)
+                {
+                    var command = Convert.ToString(process["CommandLine"]);
+                    if (command.IndexOf(profile, StringComparison.OrdinalIgnoreCase) >= 0)
+                        return Convert.ToInt32(process["ProcessId"]);
+                }
+            }
+        }
+        return 0;
+    }
+
+    private async Task OpenAdmin()
+    {
+        if (!admin.Enabled) return;
+        admin.Enabled = false;
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var node = Path.Combine(baseDir, "runtime", "node.exe");
+        var cli = Path.Combine(baseDir, "app", "dist", "cli.js");
+        try
+        {
+            if (!File.Exists(node) || !File.Exists(cli)) throw new FileNotFoundException("설치된 브리지 파일을 찾을 수 없습니다.");
+            var url = await Task.Run(() =>
+            {
+                var start = new ProcessStartInfo(node, "\"" + cli + "\" admin --print") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                using (var process = Process.Start(start))
+                {
+                    var output = process.StandardOutput.ReadToEnd().Trim();
+                    process.StandardError.ReadToEnd();
+                    if (!process.WaitForExit(5000) || process.ExitCode != 0) return "";
+                    return output;
+                }
+            });
+            Uri target;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out target) || target.Scheme != "http" || target.Host != "127.0.0.1" || target.AbsolutePath != "/launch")
+                throw new InvalidOperationException("관리 페이지는 Connect to Aside가 첫 도구 요청을 받은 뒤 열 수 있습니다.");
+            Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception e) { MessageBox.Show(e.Message, "Connect to Aside"); }
+        finally { admin.Enabled = true; }
+    }
+}

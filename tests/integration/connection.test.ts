@@ -1,0 +1,85 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Core } from '../../src/core/core.js';
+import { ConfigStore } from '../../src/core/config.js';
+import { AdminServer, adminToken } from '../../src/admin/server.js';
+import { LocalApprovalOAuth } from '../../src/security/oauth.js';
+import { buildMcpServer } from '../../src/mcp/tools.js';
+import { dataPath } from '../../src/core/appdata.js';
+import { sandbox } from '../helpers.js';
+
+let core: Core;
+let admin: AdminServer;
+let client: Client;
+let projectId: string;
+let closeMcp: () => Promise<void>;
+
+beforeEach(async () => {
+  const { ws } = sandbox();
+  core = new Core();
+  projectId = core.config.addProject(ws, 'connection-fixture', 'full-access').id;
+  admin = new AdminServer(core, new LocalApprovalOAuth(dataPath('oauth.json')), 0);
+  await admin.start();
+  const server = buildMcpServer(core);
+  const [remote, local] = InMemoryTransport.createLinkedPair();
+  client = new Client({ name: 'connection-fixture', version: '1' });
+  await server.connect(local);
+  await client.connect(remote);
+  closeMcp = () => server.close();
+});
+afterEach(async () => {
+  await client.close();
+  await closeMcp();
+  await admin.stop();
+  await core.runner.cancelAll();
+  await core.aside.close();
+});
+
+const setConnection = (enabled: boolean) => fetch(`http://127.0.0.1:${admin.port}/api/connection`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CTA-Admin': adminToken() }, body: JSON.stringify({ enabled }),
+});
+
+describe('local connection switch', () => {
+  it('blocks every registered tool when switched off', async () => {
+    // Given an established MCP connection and a locally disabled bridge.
+    const disabled = await setConnection(false);
+    expect(disabled.status).toBe(200);
+    const { tools } = await client.listTools();
+    // When each tool is called with schema-valid fixture arguments.
+    for (const tool of tools) {
+      const args = { projectId, path: 'fixture.txt', content: 'blocked', query: 'fixture', expectedSha256: '0'.repeat(64), newContent: 'blocked', argv: ['node', '-v'], clientRequestId: 'connection-fixture-' + tool.name, jobId: 'missing', approvalId: 'missing', operationId: 'missing', targetId: 'missing', snapshotId: 'missing', action: 'click', effect: 'page_state', ref: 'e1', url: 'https://example.com', saveAs: 'fixture.txt', artifactId: 'missing', contentBase64: 'YmxvY2tlZA==', from: 'fixture.txt', to: 'moved.txt', paths: ['fixture.txt'], operations: [{ op: 'mkdir', path: 'blocked' }], steps: [{ action: 'wait', value: '1' }], ...(tool.name === 'file_write_bytes' ? { mode: 'create' } : {}) };
+      const result = await client.callTool({ name: tool.name, arguments: args });
+      // Then no operation can run, including reads and browser access.
+      expect(result.isError, tool.name).toBe(true);
+      expect(result.structuredContent, tool.name).toMatchObject({ error: { code: 'CONNECTION_DISABLED' } });
+    }
+  });
+
+  it('restores access on the same MCP session after local re-enabling', async () => {
+    // Given a disabled bridge.
+    await setConnection(false);
+    // When the local admin enables it again.
+    expect((await setConnection(true)).status).toBe(200);
+    // Then the existing session can use tools again.
+    const result = await client.callTool({ name: 'project_list', arguments: {} });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('persists the disabled state across config reloads', async () => {
+    // Given an enabled default configuration.
+    // When the local admin disables the connection.
+    expect((await setConnection(false)).status).toBe(200);
+    // Then a new config store observes the disabled state.
+    expect(new ConfigStore().get()).toMatchObject({ connectionEnabled: false });
+  });
+
+  it('requires local authentication to change connection state', async () => {
+    // Given no local admin credentials.
+    // When a remote caller attempts to disable access.
+    const result = await fetch(`http://127.0.0.1:${admin.port}/api/connection`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: false }) });
+    // Then the request is denied.
+    expect(result.status).toBe(401);
+  });
+});
