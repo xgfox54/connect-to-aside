@@ -1,8 +1,8 @@
 ![Connect to Aside 표지](docs/connect-to-aside-cover.png)
 
-# connect to aside
+# Connect to Aside
 
-웹 ChatGPT가 이 PC의 **connect to aside** 브리지를 MCP 앱으로 호출해서, 등록한 프로젝트 폴더의 파일을 읽고·만들고·고치고, 로컬 명령을 실행하고, Aside 브라우저를 결정론적으로 조작하게 해 주는 Windows용 독립 프로그램입니다.
+웹 ChatGPT가 이 PC의 **Connect to Aside** 브리지를 MCP 앱으로 호출해서, 등록한 프로젝트 폴더의 파일을 읽고·만들고·고치고, 로컬 명령을 실행하고, Aside 브라우저를 결정론적으로 조작하게 해 주는 Windows용 독립 프로그램입니다.
 
 - 판단은 웹 ChatGPT가 하고, 브리지는 실행만 합니다 (`executionMode: chat_direct`, `bridgeInferenceBackend: none`).
 - 파일·명령은 브리지가 직접 처리하고, 브라우저만 Aside의 `aside mcp` 중 `repl` 도구로 넘깁니다. Aside 에이전트(`exec`), Codex, 모델 API는 호출하지 않습니다.
@@ -11,10 +11,10 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-0.1.0-beta.8.exe` 설치 또는 같은 버전의 ZIP 압축 해제
-2. 처음 사용하는 PC는 **Secure Tunnel 설정**에서 tunnel_id와 runtime API key 입력
-3. `ConnectToAside.exe` 실행 → X/최소화 시 트레이 유지
-4. ChatGPT에 본인의 터널을 연결하고 관리창에서 프로젝트 폴더 등록
+1. `connect-to-aside-setup-0.1.0-beta.9.exe` 실행
+2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
+3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
+4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
 5. 관리 페이지의 **GPT 도구 연결**로 새 호출을 켜고 끄기; 터널 종료는 트레이 **연결 끄기**
 
 자세한 내용: [docs/QUICKSTART_WINDOWS.md](docs/QUICKSTART_WINDOWS.md)

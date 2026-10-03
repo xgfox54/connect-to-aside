@@ -65,6 +65,7 @@ internal sealed class ConnectionWindow : Form
         Font = new Font("Malgun Gothic", 10F);
         BackColor = Color.FromArgb(246, 248, 250);
         AutoScaleMode = AutoScaleMode.Dpi;
+        Icon = AppIcon(SystemInformation.IconSize);
 
         var title = new Label { Text = "Connect to Aside", Font = new Font(Font.FontFamily, 16F, FontStyle.Bold), Location = new Point(24, 20), Size = new Size(450, 34) };
         status.Location = new Point(24, 67);
@@ -85,7 +86,7 @@ internal sealed class ConnectionWindow : Form
         admin.Click += async delegate { await OpenAdmin(); };
         Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin });
 
-        tray.Icon = SystemIcons.Application;
+        tray.Icon = AppIcon(SystemInformation.SmallIconSize);
         tray.Text = "Connect to Aside";
         tray.Visible = true;
         tray.DoubleClick += delegate { RestoreWindow(); };
@@ -202,6 +203,23 @@ internal sealed class ConnectionWindow : Form
         finally { checking = false; }
     }
 
+    /// <summary>Connect to Aside icon at the requested size: embedded resource, then the EXE icon, then the system default.</summary>
+    internal static Icon AppIcon(Size size)
+    {
+        try
+        {
+            using (var stream = typeof(ConnectionWindow).Assembly.GetManifestResourceStream("ConnectToAside.ico"))
+            {
+                if (stream != null) return new Icon(stream, size);
+            }
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        }
+        catch (Exception)
+        {
+            return SystemIcons.Application;
+        }
+    }
+
     private void StartTunnel()
     {
         if (Owned()) return;
@@ -212,7 +230,7 @@ internal sealed class ConnectionWindow : Form
         if (!File.Exists(script) || !File.Exists(Path.Combine(dataDir, "bin", "tunnel-client.exe")) ||
             !File.Exists(Path.Combine(dataDir, "tunnel-profile.yaml")) || !File.Exists(Path.Combine(dataDir, "tunnel-api-key.dpapi")))
         {
-            lastError = "Secure Tunnel 설정이 없습니다. 시작 메뉴에서 'connect to aside Secure Tunnel 설정'을 먼저 실행하세요.";
+            lastError = "Secure Tunnel 설정이 없습니다. 시작 메뉴에서 'Connect to Aside Secure Tunnel 설정'을 먼저 실행하세요.";
             ShowStatus(false);
             return;
         }

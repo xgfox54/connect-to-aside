@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BridgeError, sha256, stableStringify } from "../core/util.js";
 import { VERSION, type Core, type ToolOutcome } from "../core/core.js";
 
-const INSTRUCTIONS = `connect to aside runs on the user's Windows PC. You (ChatGPT) decide; this bridge only executes.
+const INSTRUCTIONS = `Connect to Aside runs on the user's Windows PC. You (ChatGPT) decide; this bridge only executes.
 Workflow:
 1. project_list to get projectId values. Paths are always relative to the project root; nothing outside registered projects is reachable through file tools.
 2. Text files: file_read returns sha256 of the whole file. Change an existing file only with file_patch + expectedSha256 (exact oldText/newText edits, or newContent). New files use file_create (never overwrites). On HASH_MISMATCH read again.

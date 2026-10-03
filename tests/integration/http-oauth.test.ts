@@ -63,7 +63,7 @@ describe("OAuth-protected MCP over HTTP", () => {
     const auth = new URL(meta.authorization_endpoint);
     Object.entries({ response_type: "code", client_id: reg.client_id, redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect", code_challenge: challenge, code_challenge_method: "S256", state: "st-1", resource: `${base}/mcp` }).forEach(([k, v]) => auth.searchParams.set(k, v));
     const page = await (await fetch(auth)).text();
-    expect(page).toContain("connect to aside 연결 요청");
+    expect(page).toContain("Connect to Aside 연결 요청");
     const pending = oauth.listPending()[0];
     expect(pending?.status).toBe("pending");
     expect(oauth.poll(pending!.id).redirectTo).toBeNull();

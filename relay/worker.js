@@ -59,14 +59,14 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/__cta/upstream") return setUpstream(request, env);
     const upstream = await currentUpstream(env);
-    if (!upstream) return Response.json({ error: "bridge_offline", message: "connect to aside is not running" }, { status: 503 });
+    if (!upstream) return Response.json({ error: "bridge_offline", message: "Connect to Aside is not running" }, { status: 503 });
     const headers = new Headers(request.headers);
     headers.set("x-forwarded-host", url.host);
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
     try {
       return await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: "manual" });
     } catch {
-      return Response.json({ error: "bridge_unreachable", message: "connect to aside tunnel is restarting; retry shortly" }, { status: 502 });
+      return Response.json({ error: "bridge_unreachable", message: "Connect to Aside tunnel is restarting; retry shortly" }, { status: 502 });
     }
   },
 };

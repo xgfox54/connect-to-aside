@@ -35,7 +35,7 @@ const call = async (name, args) => {
   return j.result;
 };
 const init = await fetch(mcpUrl, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer " + tok.access_token }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } }) }).then((r) => r.json());
-check("P5", "initialize returns server instructions", (init.result?.instructions ?? "").includes("connect to aside"));
+check("P5", "initialize returns server instructions", (init.result?.instructions ?? "").includes("Connect to Aside"));
 const t0 = Date.now();
 const projects = (await call("project_list", {})).structuredContent.projects;
 check("E01", "project_list through the tunnel", projects.some((p) => p.projectId === projectId), (Date.now() - t0) + "ms");

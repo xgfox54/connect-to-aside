@@ -1,7 +1,7 @@
 @echo off
 setlocal
-title connect to aside
+title Connect to Aside
 "%~dp0runtime\node.exe" "%~dp0app\dist\cli.js" serve %*
 echo.
-echo connect to aside stopped.
+echo Connect to Aside stopped.
 pause

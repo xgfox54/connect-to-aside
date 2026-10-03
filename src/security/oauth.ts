@@ -133,7 +133,7 @@ export class LocalApprovalOAuth implements OAuthServerProvider {
       p.status = "approved";
     } else {
       target.searchParams.set("error", "access_denied");
-      target.searchParams.set("error_description", "denied in the local connect to aside admin window");
+      target.searchParams.set("error_description", "denied in the local Connect to Aside admin window");
       p.status = "denied";
     }
     if (p.state !== undefined) target.searchParams.set("state", p.state);
@@ -208,13 +208,13 @@ export class LocalApprovalOAuth implements OAuthServerProvider {
 }
 
 function consentPage(p: PendingAuthorization, nonce: string): string {
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>connect to aside 연결 승인</title>
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect to Aside 연결 승인</title>
 <style>body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:560px;margin:48px auto;padding:0 20px;color:#1c2733;line-height:1.6}
 .code{font:700 34px/1.2 Consolas,monospace;letter-spacing:4px;color:#0173bc;border:2px solid #0173bc;border-radius:10px;padding:14px 20px;display:inline-block;margin:8px 0}
 .muted{color:#51606f;font-size:14px}#st{font-weight:600}</style></head><body>
-<h1>connect to aside 연결 요청</h1>
-<p><b>${escapeHtml(p.clientName)}</b>이(가) 이 PC의 connect to aside에 연결하려고 합니다.</p>
-<p>PC에서 <b>connect to aside 관리창</b>을 열고 아래 코드가 같은지 확인한 뒤 <b>연결 승인</b>을 누르세요.</p>
+<h1>Connect to Aside 연결 요청</h1>
+<p><b>${escapeHtml(p.clientName)}</b>이(가) 이 PC의 Connect to Aside에 연결하려고 합니다.</p>
+<p>PC에서 <b>Connect to Aside 관리창</b>을 열고 아래 코드가 같은지 확인한 뒤 <b>연결 승인</b>을 누르세요.</p>
 <div class="code">${escapeHtml(p.userCode)}</div>
 <p id="st" role="status">PC 관리창의 승인을 기다리는 중입니다… (10분 안에 승인)</p>
 <p class="muted">승인하면 이 연결은 등록된 프로젝트의 파일을 읽고 쓰며, 설정에 따라 로컬 명령과 Aside 브라우저를 사용할 수 있습니다. 본인이 시작한 요청이 아니면 관리창에서 거부하세요.</p>

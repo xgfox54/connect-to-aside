@@ -1,17 +1,31 @@
-﻿param([string]$TunnelId, [switch]$DownloadOnly)
+﻿# Secure MCP Tunnel setup. Interactive from the Start menu; the installer calls it with -TunnelId and
+# -ApiKeyFromEnv, passing the key only through the CTA_SETUP_API_KEY environment variable (never argv).
+param([string]$TunnelId, [switch]$DownloadOnly, [switch]$ApiKeyFromEnv, [string]$DataDir)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# show a plain one-line reason instead of a PowerShell error record (the installer displays this output)
+trap {
+  Write-Host ''
+  Write-Host ('설정 실패: ' + $_.Exception.Message)
+  exit 1
+}
+$apiKeyFromInstaller = $null
+if ($ApiKeyFromEnv) {
+  $apiKeyFromInstaller = $env:CTA_SETUP_API_KEY
+  Remove-Item Env:CTA_SETUP_API_KEY -ErrorAction SilentlyContinue
+  if (-not $apiKeyFromInstaller) { throw 'API 키가 전달되지 않았습니다. 설치 프로그램 또는 시작 메뉴의 "Connect to Aside Secure Tunnel 설정"으로 다시 시도하세요.' }
+}
 $builtInModules = Join-Path $PSHOME 'Modules'
 $env:PSModulePath = "$builtInModules;$env:PSModulePath"
 Import-Module (Join-Path $builtInModules 'Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop
 $installDir = Split-Path -Parent $PSScriptRoot
-$data = Join-Path $env:USERPROFILE '.connect-to-aside'
+$data = if ($DataDir) { $DataDir } else { Join-Path $env:USERPROFILE '.connect-to-aside' }
 $bin = Join-Path $data 'bin'
 $exe = Join-Path $bin 'tunnel-client.exe'
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
 
 Write-Host ''
-Write-Host 'connect to aside - Secure MCP Tunnel 설정'
+Write-Host 'Connect to Aside - Secure MCP Tunnel 설정'
 Write-Host ''
 Write-Host '1/4 OpenAI 공식 tunnel-client 최신 릴리스를 내려받아 SHA-256을 확인합니다.'
 $headers = @{ 'User-Agent' = 'connect-to-aside' }
@@ -50,12 +64,26 @@ Write-Host "    tunnel-client $tag 설치 완료 (SHA-256 일치)"
 if ($DownloadOnly) { return }
 
 Write-Host ''
-Write-Host '2/4 platform.openai.com > Settings > Tunnels 에서 만든 터널의 tunnel_id 를 붙여 넣으세요.'
-while ($TunnelId -notmatch '^tunnel_[A-Za-z0-9]+$') { $TunnelId = (Read-Host '    tunnel_id').Trim() }
+Write-Host '2/4 https://platform.openai.com/settings/organization/tunnels 에서 만든 터널의 ID(tunnel_ + 32자)를 확인합니다.'
+$TunnelId = "$TunnelId".Trim().ToLowerInvariant()
+while ($TunnelId -notmatch '^tunnel_[0-9a-f]{32}$') {
+  if ($ApiKeyFromEnv) { throw "Tunnel ID 형식이 맞지 않습니다: tunnel_ 뒤에 영문 소문자·숫자 32자가 와야 합니다." }
+  $TunnelId = (Read-Host '    tunnel_id').Trim().ToLowerInvariant()
+}
+Write-Host "    $TunnelId"
 
 Write-Host ''
-Write-Host '3/4 Runtime API key 를 붙여 넣으세요. 화면에 표시되지 않으며, 이 PC의 현재 Windows 계정으로만 풀 수 있게 암호화해 저장합니다.'
-$secure = Read-Host '    Runtime API key' -AsSecureString
+Write-Host '3/4 실행용 API 키(Tunnels: Read + Use)를 이 PC의 현재 Windows 계정으로만 풀 수 있게 암호화(DPAPI)해 저장합니다.'
+if ($ApiKeyFromEnv) {
+  $plain = $apiKeyFromInstaller.Trim()
+  $apiKeyFromInstaller = $null
+  if ($plain.StartsWith('sk-admin-')) { throw '관리자 키(sk-admin-)는 사용하지 마세요. Tunnels Read + Use 권한만 준 실행용 키를 발급해 주세요.' }
+  $secure = ConvertTo-SecureString -String $plain -AsPlainText -Force
+  $plain = $null
+} else {
+  Write-Host '    키를 붙여 넣으세요. 화면에 표시되지 않습니다.'
+  $secure = Read-Host '    Runtime API key' -AsSecureString
+}
 if ($secure.Length -lt 20) { throw '키가 너무 짧습니다. 다시 실행해 주세요.' }
 $keyFile = Join-Path $data 'tunnel-api-key.dpapi'
 ConvertFrom-SecureString -SecureString $secure | Set-Content -Path $keyFile -Encoding ASCII
@@ -90,7 +118,7 @@ $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try {
   $env:CONTROL_PLANE_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
   & $exe doctor --profile-file $profile
-  if ($LASTEXITCODE -ne 0) { throw 'tunnel-client doctor 실패. 위 진단을 확인하세요.' }
+  if ($LASTEXITCODE -ne 0) { throw 'tunnel-client 점검(doctor)을 통과하지 못했습니다. 위 FAILED_CHECKS를 확인하세요. Connect to Aside가 이미 실행 중이면 트레이 아이콘에서 [완전히 종료]한 뒤 다시 실행하세요.' }
   Write-Host ''
   Write-Host '터널 접근 확인 (조직·워크스페이스 연결 정보):'
   & $exe admin tunnels get $TunnelId
@@ -100,4 +128,4 @@ try {
   Remove-Item Env:CONTROL_PLANE_API_KEY -ErrorAction SilentlyContinue
 }
 Write-Host ''
-Write-Host '설정이 끝났습니다. 시작 메뉴의 "connect to aside 시작 (Secure Tunnel)"로 실행하세요.'
+Write-Host '설정이 끝났습니다. 시작 메뉴의 "Connect to Aside 시작 (Secure Tunnel)"로 실행하세요.'

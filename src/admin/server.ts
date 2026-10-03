@@ -9,6 +9,7 @@ import type { Core } from "../core/core.js";
 import { BridgeError, errorInfo, safeEqual } from "../core/util.js";
 import type { LocalApprovalOAuth } from "../security/oauth.js";
 import { ADMIN_PAGE } from "./page.js";
+import { ICON_PNG } from "./icon.js";
 
 export function adminToken(): string {
   const file = dataPath("admin-token");
@@ -55,6 +56,10 @@ export class AdminServer {
       res.setHeader("Cache-Control", "no-store");
       next();
     });
+    app.get("/icon.png", (_req, res) => {
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.type("png").send(ICON_PNG);
+    });
     app.get("/launch", (req, res) => {
       const n = String(req.query.n ?? "");
       const exp = this.nonces.get(n);
@@ -74,7 +79,7 @@ export class AdminServer {
         res.status(401).type("text/plain; charset=utf-8").send("관리창은 PC에서 'connect-to-aside admin' 명령이나 바탕화면 바로가기로 여세요.");
         return;
       }
-      res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'");
       res.type("html").send(ADMIN_PAGE);
     });
     const api = express.Router();

@@ -37,7 +37,9 @@ try {
   $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
   if (-not (Test-Path $csc)) { throw "Windows .NET Framework C# compiler not found: $csc" }
   Copy-Item (Join-Path $root 'packaging\ConnectToAsideApp.cs') (Join-Path $stage 'source')
-  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$(Join-Path $stage 'ConnectToAside.exe')" (Join-Path $stage 'source\ConnectToAsideApp.cs')
+  $icon = Join-Path $root 'packaging\assets\connect-to-aside.ico'
+  Copy-Item (Join-Path $root 'packaging\assets\*') (Join-Path $stage 'source')
+  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" "/resource:$icon,ConnectToAside.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$(Join-Path $stage 'ConnectToAside.exe')" (Join-Path $stage 'source\ConnectToAsideApp.cs')
   if ($LASTEXITCODE -ne 0) { throw 'ConnectToAside.exe build failed' }
   Copy-Item (Join-Path $root 'packaging\*.cmd') $stage
   Copy-Item (Join-Path $root 'docs\*.md') (Join-Path $stage 'docs')

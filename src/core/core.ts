@@ -208,7 +208,7 @@ export class Core {
     const cfg = this.config.get();
     const projects = cfg.projects.map((p) => effectiveProject(p));
     return {
-      name: "connect to aside",
+      name: "Connect to Aside",
       version: VERSION,
       startedAt: this.startedAt,
       connection: this.connection,

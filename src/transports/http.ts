@@ -31,7 +31,7 @@ export class HttpBridge {
     this.publicUrl = url;
     this.extraHosts = extraHosts;
     const resource = new URL("/mcp", url);
-    this.authRouter = mcpAuthRouter({ provider: this.oauth, issuerUrl: url, resourceServerUrl: resource, resourceName: "connect to aside" });
+    this.authRouter = mcpAuthRouter({ provider: this.oauth, issuerUrl: url, resourceServerUrl: resource, resourceName: "Connect to Aside" });
     this.bearer = requireBearerAuth({ verifier: this.oauth, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource) });
   }
 

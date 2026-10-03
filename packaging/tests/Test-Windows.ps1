@@ -5,7 +5,8 @@ $testRoot = Join-Path $env:TEMP ('cta-windows-test-' + [guid]::NewGuid().ToStrin
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 try {
   $appSource = Join-Path $root 'packaging\ConnectToAsideApp.cs'
-  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$testRoot\ConnectToAside.exe" $appSource
+  $icon = Join-Path $root 'packaging\assets\connect-to-aside.ico'
+  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" "/resource:$icon,ConnectToAside.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$testRoot\ConnectToAside.exe" $appSource
   if ($LASTEXITCODE -ne 0) { throw 'Tray application compilation failed.' }
   & $csc /nologo /target:exe /platform:x64 /codepage:65001 /main:TrayStatusTests /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$testRoot\TrayStatusTests.exe" $appSource (Join-Path $PSScriptRoot 'TrayStatusTests.cs')
   if ($LASTEXITCODE -ne 0) { throw 'Tray test compilation failed.' }

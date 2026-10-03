@@ -1,13 +1,14 @@
 export const ADMIN_PAGE = String.raw`<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>connect to aside 관리</title>
+<title>Connect to Aside 관리</title>
+<link rel="icon" type="image/png" href="/icon.png">
 <script>document.documentElement.dataset.theme = localStorage.getItem("cta_admin_theme") === "dark" ? "dark" : "light";</script>
 <style>
 :root{color-scheme:light;--blue:#0173bc;--orange:#f18101;--green:#00a074;--ink:#1c2733;--muted:#51606f;--line:#d8dee5;--bg:#f6f8fa;--surface:#fff;--field:#fff;--primary-ink:#fff;--good-ink:#006b4e;--warn-ink:#9a5200;--danger:#c62828}
 :root[data-theme="dark"]{color-scheme:dark;--blue:#79c2f3;--orange:#f5b66c;--green:#57cba8;--ink:#e7edf4;--muted:#aebdcb;--line:#3b4b5a;--bg:#111820;--surface:#1c2732;--field:#14202b;--primary-ink:#0a2638;--good-ink:#8ce1c7;--warn-ink:#ffd08a;--danger:#ff9b9b}
 *{box-sizing:border-box}body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-h1{font-size:19px;margin:0}h2{font-size:16px;margin:0 0 10px}main{max-width:1100px;margin:0 auto;padding:18px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+h1{font-size:19px;margin:0}.logo{display:block;border-radius:8px;flex:none}h2{font-size:16px;margin:0 0 10px}main{max-width:1100px;margin:0 auto;padding:18px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;border:1px solid var(--line)}
 .ok{border-color:var(--green);color:var(--good-ink)}.warn{border-color:var(--orange);color:var(--warn-ink)}.bad{border-color:var(--danger);color:var(--danger)}
@@ -20,7 +21,7 @@ code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.m
 button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-width:100%}#projects,#approvals,#ops,#oauth{overflow-x:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--muted)}#msg{min-height:1.5em}
 </style></head><body>
-<header><h1>connect to aside</h1><span id="mode" class="pill">웹 ChatGPT 직접 실행 모드</span><span id="conn" class="pill">연결 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span>
+<header><img src="/icon.png" alt="" width="36" height="36" class="logo"><h1>Connect to Aside</h1><span id="mode" class="pill">웹 ChatGPT 직접 실행 모드</span><span id="conn" class="pill">연결 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span>
 <span style="flex:1"></span><button id="theme" type="button" aria-pressed="false">다크 모드</button><button id="stop" class="danger">모든 신규 변경 중지</button><button id="cancelJobs" class="danger">실행 중 명령 취소</button></header>
 <main>
 <p id="msg" role="status" aria-live="polite"></p>

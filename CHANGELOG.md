@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta.9 — 2026-10-03
+
+- New Connect to Aside icon for the tray app, EXE, installer, Start menu shortcuts and the local admin page (favicon and header logo); `scripts/make-icon.ps1` regenerates all icon assets from one PNG.
+- User-visible name is "Connect to Aside" everywhere (admin and OAuth pages, tray, installer, Start menu, console windows, CLI output, runtime_status). Install and data folders keep their paths.
+- Guided first install: the installer walks through ChatGPT developer mode, tunnel creation, a restricted runtime key (Tunnels Read + Use) and key-safety rules with clickable links, takes the Tunnel ID and the key (masked, passed to the setup script only through the process environment, stored with DPAPI), runs tunnel-client download/verification, profile creation and doctor, registers a project folder, and ends with ChatGPT app connection steps. Updates keep an existing tunnel configuration by default.
+- The installer stops only Connect to Aside processes before replacing files and asks first when they are running.
+- Secure Tunnel setup validates the official Tunnel ID format, rejects admin keys, and reports failures as one readable line.
+
 ## 0.1.0-beta.8 — 2026-10-03
 
 - File full write: `file_stat`, `file_read_bytes`, `file_write_bytes` (create / overwrite / append with sha256 preconditions), `file_mkdir`, `file_copy`, `file_move` (also across projects), `file_delete` (dry run, 14-day bridge trash, permanent delete only after local approval), `file_apply` (several changes with pre-checked hashes and rollback) and `file_restore` for every file operation.

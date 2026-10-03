@@ -47,7 +47,7 @@ function acquireLock(mode: string): void {
   const file = dataPath("core.lock");
   const cur = readJson<{ pid: number } | null>(file, null);
   if (cur && cur.pid !== process.pid && alive(cur.pid)) {
-    log(`connect to aside가 이미 실행 중입니다 (pid ${cur.pid}). 관리창: connect-to-aside admin`);
+    log(`Connect to Aside가 이미 실행 중입니다 (pid ${cur.pid}). 관리창: connect-to-aside admin`);
     process.exit(2);
   }
   writeJsonAtomic(file, { pid: process.pid, mode, startedAt: new Date().toISOString() });
@@ -144,9 +144,9 @@ async function serve(): Promise<void> {
   writeRuntime();
   const launch = admin.launchUrl();
   console.log("");
-  console.log(`connect to aside ${VERSION} 실행 중 (웹 ChatGPT 직접 실행 모드)`);
+  console.log(`Connect to Aside ${VERSION} 실행 중 (웹 ChatGPT 직접 실행 모드)`);
   console.log(`  ChatGPT 커넥터 URL : ${http.mcpUrl}`);
-  console.log(`  관리창            : ${has("--no-open") ? "시작 메뉴 'connect to aside 관리창' 또는 connect-to-aside admin" : "브라우저에서 자동으로 열립니다 (다시 열기: 시작 메뉴 'connect to aside 관리창')"}`);
+  console.log(`  관리창            : ${has("--no-open") ? "시작 메뉴 'Connect to Aside 관리창' 또는 connect-to-aside admin" : "브라우저에서 자동으로 열립니다 (다시 열기: 시작 메뉴 'Connect to Aside 관리창')"}`);
   console.log("  이 창을 닫으면 ChatGPT 연결이 끊깁니다.");
   if (tunnelMode === "quick" && core.connection.mode === "https-oauth-relay") console.log("  고정 주소 사용 중: 다시 시작해도 ChatGPT 앱 설정을 바꿀 필요가 없습니다.");
   else if (tunnelMode === "quick") console.log("  주의: Quick Tunnel 주소는 다시 시작할 때마다 바뀝니다. 바뀌면 ChatGPT 앱의 URL을 새 주소로 다시 등록하세요.");
@@ -160,13 +160,13 @@ async function stdio(): Promise<void> {
   writeJsonAtomic(dataPath("runtime.json"), { pid: process.pid, mode: "stdio", mcpUrl: "secure-mcp-tunnel", port: 0, adminPort: admin.port, startedAt: new Date().toISOString() } satisfies Runtime);
   const server = buildMcpServer(core);
   await server.connect(new StdioServerTransport());
-  log("connect to aside stdio 모드 실행 중");
+  log("Connect to Aside stdio 모드 실행 중");
 }
 
 function runtime(): Runtime {
   const r = readJson<Runtime | null>(dataPath("runtime.json"), null);
   if (!r || !alive(r.pid)) {
-    log("connect to aside가 실행 중이 아닙니다. 먼저 'connect-to-aside serve'를 실행하세요.");
+    log("Connect to Aside가 실행 중이 아닙니다. 먼저 'connect-to-aside serve'를 실행하세요.");
     process.exit(3);
   }
   return r;
@@ -284,7 +284,7 @@ function doctor(): void {
   );
 }
 
-const USAGE = `connect to aside ${VERSION}
+const USAGE = `Connect to Aside ${VERSION}
   serve [--tunnel quick|none] [--no-open]   ChatGPT용 OAuth HTTPS 연결 시작 (기본: cloudflared Quick Tunnel)
   stdio                                     Secure MCP Tunnel(tunnel-client)용 stdio MCP 서버
   admin                                     로컬 관리창 열기

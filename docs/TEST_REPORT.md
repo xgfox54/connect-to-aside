@@ -1,3 +1,25 @@
+# beta.9 설치 경험·표기 개선 검증 — 2026-10-03
+
+변경: Connect to Aside 아이콘(EXE·트레이·창·설치 프로그램·시작 메뉴·관리 페이지), 화면 표기 "Connect to Aside", 설치 마법사에서 ChatGPT 개발자 모드·터널·실행용 키·보안 수칙 안내와 Tunnel ID·키 입력, 설치 직후 Secure Tunnel 자동 설정, 작업 폴더 등록. 브리지 동작 코드는 이름 문자열 외에 바뀌지 않았습니다.
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| TypeScript build, 단위·통합 테스트 | PASS | 130/130 |
+| stdio MCP E2E | PASS | 11/11 |
+| Windows EXE·포터블 하네스 (아이콘 포함 컴파일) | PASS | packaging/tests/Test-Windows.ps1 |
+| 설치 마법사 화면 (새 설정 경로) | PASS | 연결 준비 → 1단계 개발자 모드 → 2단계 터널(빈 ID 오류 창, 대문자 ID 소문자 변환) → 3단계 키 발급 → 4단계 키 입력(확인란 미선택 시 차단) → 5단계 작업 폴더 → 설치 준비에서 취소. 취소 후 기존 설치·키 파일·실행 중 앱 변화 없음. `docs/evidence/installer-beta9/n*.png` |
+| 실제 업그레이드 (기존 설정 유지 경로) | PASS | 실행 중 앱 종료 확인 → 설치 → 마지막 단계 화면 → 마침 후 앱·tunnel-client 자동 시작, 기존 tunnel ID·프로젝트·권한 유지, 브리지 0.1.0-beta.9, 도구 34개, readyz=ready. 설치 로그에 Run entry 기록 |
+| 시작 메뉴·제거 목록 | PASS | 폴더 "Connect to Aside", 바로가기 5개 새 이름, 이전 소문자 바로가기 제거, 제거 목록 "Connect to Aside 0.1.0-beta.9"와 아이콘 |
+| 아이콘 | PASS | 설치된 EXE 연결 아이콘, 내장 리소스에서 트레이 16px·창 48px 정상 렌더링(`docs/evidence/installer-beta9/exe-icons.png`). 처음 빌드는 모든 크기를 PNG로 저장해 .NET에서 깨졌고, 256px 미만을 32비트 DIB로 바꿔 해결 |
+| 관리 페이지 | PASS | 제목 "Connect to Aside 관리", 상단 로고 로드(192px), favicon `/icon.png` 200 image/png. `docs/evidence/admin-beta9-icon.png` |
+| Secure Tunnel 설정 스크립트 (격리 데이터 폴더, 가짜 키) | PASS | 잘못된 ID·관리자 키 거부(키 파일 미생성), 정상 형식에서 tunnel-client 다운로드·SHA-256 일치·DPAPI 저장(현재 계정에서 복호화)·프로필 생성, doctor 실패 시 exit 1과 한 줄 사유. 출력에 키 문자열 없음 |
+| 실제 키로 새 터널 설정 | MANUAL_PENDING | 사용자 계정의 새 tunnel ID·키가 필요해 실행하지 않음 |
+| 처음 설치하는 PC (설치 폴더 선택 화면 포함) | MANUAL_PENDING | 이 PC는 업그레이드 경로만 확인 |
+| 링크 클릭으로 브라우저 열기 | NOT_RUN | 링크 대상 URL과 표시 문구만 확인 |
+
+---
+
+
 # beta.8 개선 검증 — 2026-10-03
 
 환경: Windows 11 x64, Node 24.18.0(개발)·번들 node.exe(포터블), Aside CLI 1.26.916.1741 / Aside 데몬 1.26.1002.1950. 소스 지문(BUILD.json `sourceSha256`): `6336763bbffc7dc747632059613fcb9c20e01d6e1fb79b5d8ac8f7936ceebd5e`. 기준선은 beta.7 소스 아카이브(SHA-256 `06be4b6a…`)이며 같은 PC에서 기준선 시험 100/100을 먼저 재현했습니다.
