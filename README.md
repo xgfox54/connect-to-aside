@@ -1,3 +1,5 @@
+![Connect to Aside 표지](docs/connect-to-aside-cover.png)
+
 # connect to aside
 
 웹 ChatGPT가 이 PC의 **connect to aside** 브리지를 MCP 앱으로 호출해서, 등록한 프로젝트 폴더의 파일을 읽고·만들고·고치고, 로컬 명령을 실행하고, Aside 브라우저를 결정론적으로 조작하게 해 주는 Windows용 독립 프로그램입니다.
