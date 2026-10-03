@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0 — 2026-10-03
+
+- First stable release. Same functionality as 0.1.0-beta.9: file full write with restore, host commands with stdin and long-running jobs, Aside browser control with batch steps, Secure MCP Tunnel connection, local approvals and admin page, Connect to Aside icon and guided installer.
+- Version number and installer/document file names change to 1.0.0; no behavior changes from 0.1.0-beta.9.
+
 ## 0.1.0-beta.9 — 2026-10-03
 
 - New Connect to Aside icon for the tray app, EXE, installer, Start menu shortcuts and the local admin page (favicon and header logo); `scripts/make-icon.ps1` regenerates all icon assets from one PNG.

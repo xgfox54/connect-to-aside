@@ -1,4 +1,4 @@
-# Windows 설치 안내 — Connect to Aside 0.1.0-beta.9
+# Windows 설치 안내 — Connect to Aside 1.0.0
 
 처음 쓰는 분도 설치 프로그램 하나로 끝낼 수 있게 정리했습니다. 설치 화면의 파란 링크를 누르면 해당 웹페이지가 바로 열립니다. 전체 소요 시간은 10분 정도입니다.
 
@@ -9,11 +9,11 @@
 - OpenAI Platform 조직 계정: 터널을 만들 수 있어야 합니다 (Tunnels **Read + Manage**, 실행용 키에는 **Read + Use**)
 - 브라우저 조작까지 쓰려면 Aside Browser와 Aside CLI (별도 설치)
 
-설치 파일은 SHA256SUMS.txt와 대조하세요. PowerShell에서 `Get-FileHash connect-to-aside-setup-0.1.0-beta.9.exe` 결과가 같아야 합니다. 코드 서명이 없어 Windows SmartScreen 경고가 뜰 수 있습니다. 체크섬이 맞을 때만 [추가 정보] → [실행]을 누르세요.
+설치 파일은 SHA256SUMS.txt와 대조하세요. PowerShell에서 `Get-FileHash connect-to-aside-setup-1.0.0.exe` 결과가 같아야 합니다. 코드 서명이 없어 Windows SmartScreen 경고가 뜰 수 있습니다. 체크섬이 맞을 때만 [추가 정보] → [실행]을 누르세요.
 
 ## 설치 순서 (설치 프로그램 화면 그대로)
 
-1. **설치 파일 실행** — `connect-to-aside-setup-0.1.0-beta.9.exe`를 실행합니다. 관리자 권한은 필요 없습니다. 기본 위치는 `%LOCALAPPDATA%\Programs\connect to aside`입니다.
+1. **설치 파일 실행** — `connect-to-aside-setup-1.0.0.exe`를 실행합니다. 관리자 권한은 필요 없습니다. 기본 위치는 `%LOCALAPPDATA%\Programs\connect to aside`입니다.
 2. **ChatGPT 연결 준비** — 처음이면 **지금 설정하기**를 고릅니다. 이미 설정한 PC를 업데이트할 때는 **이미 설정된 연결을 그대로 사용**이 기본으로 선택됩니다. Platform 권한을 아직 받지 못했다면 **나중에 설정하기**를 고르고, 준비되면 시작 메뉴의 **Connect to Aside Secure Tunnel 설정**을 실행합니다.
 3. **1단계: ChatGPT 개발자 모드 켜기** — [ChatGPT](https://chatgpt.com/) → 왼쪽 아래 프로필 → **설정** → **보안 및 로그인(Security and login)** → **개발자 모드(Developer mode)** 켜기. 회사·기관 워크스페이스는 관리자가 허용해야 메뉴가 보일 수 있습니다. [공식 도움말](https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt)
 4. **2단계: 터널 만들기** — [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels)에서 **Create tunnel**을 누르고 이름을 정합니다. 연결 대상에 **ChatGPT를 쓰는 워크스페이스를 반드시 포함**합니다. 만들어진 `tunnel_`로 시작하는 39자 ID를 복사해 설치 화면의 **Tunnel ID** 칸에 붙여 넣습니다. 형식이 틀리면 설치 프로그램이 바로 알려 줍니다. 터널 하나에는 PC 한 대만 연결하세요. [Secure MCP Tunnel 공식 안내](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
@@ -37,7 +37,7 @@
 
 ## 자동 설치 (관리자용)
 
-`connect-to-aside-setup-0.1.0-beta.9.exe /VERYSILENT /TUNNELID=tunnel_… /PROJECT="C:\work\my-project"`처럼 실행할 수 있습니다. 키는 명령줄에 넣지 말고 실행 전에 같은 프로세스 환경변수 `CTA_SETUP_API_KEY`로만 전달합니다. `/PRESET=full-access`는 명령 즉시 실행, `/NOSTART`는 설치 후 자동 시작 생략입니다.
+`connect-to-aside-setup-1.0.0.exe /VERYSILENT /TUNNELID=tunnel_… /PROJECT="C:\work\my-project"`처럼 실행할 수 있습니다. 키는 명령줄에 넣지 말고 실행 전에 같은 프로세스 환경변수 `CTA_SETUP_API_KEY`로만 전달합니다. `/PRESET=full-access`는 명령 즉시 실행, `/NOSTART`는 설치 후 자동 시작 생략입니다.
 
 로컬 실행 표시만으로 원격 인증 성공이 확인되지는 않습니다. ChatGPT에서 해당 앱의 `runtime_status` 호출이 성공하는지 확인하세요. 업데이트 뒤에는 ChatGPT의 앱 설정에서 도구 목록을 새로고침하고 새 대화를 여세요.
 

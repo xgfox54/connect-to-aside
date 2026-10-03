@@ -1,3 +1,17 @@
+# 1.0.0 릴리스 검증 — 2026-10-03
+
+1.0.0은 0.1.0-beta.9와 기능이 같고 버전 번호와 설치 파일·문서의 파일 이름만 바뀌었습니다. 기능 검증 근거는 아래 beta.9·beta.8 절입니다.
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| 버전 일관성 (package.json, lockfile, src/core/version.ts) | PASS | scripts/release-info.mjs → 1.0.0 |
+| TypeScript build, 단위·통합 테스트 | PASS | 130/130 |
+| stdio MCP E2E | PASS | 11/11 |
+| 패키지 체크섬·설치본 교체·GitLab 첨부 재다운로드 | 릴리스 노트 참조 | 패키징 이후 단계라 이 문서가 포함된 소스 아카이브에는 기록하지 않음 |
+
+---
+
+
 # beta.9 설치 경험·표기 개선 검증 — 2026-10-03
 
 변경: Connect to Aside 아이콘(EXE·트레이·창·설치 프로그램·시작 메뉴·관리 페이지), 화면 표기 "Connect to Aside", 설치 마법사에서 ChatGPT 개발자 모드·터널·실행용 키·보안 수칙 안내와 Tunnel ID·키 입력, 설치 직후 Secure Tunnel 자동 설정, 작업 폴더 등록. 브리지 동작 코드는 이름 문자열 외에 바뀌지 않았습니다.
