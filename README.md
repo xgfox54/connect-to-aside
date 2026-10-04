@@ -75,6 +75,7 @@ node scripts/fixture-server.mjs 47811   # 다른 창에서
 node scripts/e2e-aside.mjs   # 실제 Aside Browser 종단간 시험
 powershell -File scripts/package.ps1    # ZIP + 설치 파일 + SHA256SUMS (+ 서명 키가 있으면 SHA256SUMS.txt.sig)
 powershell -File scripts/release-key.ps1 -Mode backup -Out D:\backup\cta-release-key.pem   # 서명 키 암호화 백업 (암호 입력)
+powershell -File scripts/release-key.ps1 -Mode restore -In D:\backup\cta-release-key.pem   # 새 PC에 서명 키 복원 (백업 암호 입력)
 ```
 
 문서: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [docs/TEST_REPORT.md](docs/TEST_REPORT.md) · [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)

@@ -3,6 +3,8 @@
 //   sign <file>         -> stdin: private key PEM; writes <file>.sig (base64 Ed25519 signature of the exact bytes)
 //   verify <file> <key> -> exits 1 unless <file>.sig verifies with the base64 SPKI public key
 //   backup <out>        -> stdin: private key PEM, a newline, then a passphrase; writes a passphrase-encrypted PKCS#8 PEM
+//                          and reopens it to prove the passphrase restores the same key
+//   restore <in>        -> stdin: passphrase; stdout: the decrypted private key PEM (for release-key.ps1 to protect again)
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -25,11 +27,19 @@ if (mode === 'keygen') {
 } else if (mode === 'backup' && file) {
   const input = stdin();
   const end = input.indexOf('-----END PRIVATE KEY-----') + '-----END PRIVATE KEY-----'.length;
-  const passphrase = input.slice(end).trim();
-  if (passphrase.length < 12) throw new Error('backup passphrase must be at least 12 characters');
-  writeFileSync(file, createPrivateKey(input.slice(0, end)).export({ format: 'pem', type: 'pkcs8', cipher: 'aes-256-cbc', passphrase }));
-  process.stdout.write('encrypted backup written to ' + file + '\n');
+  // The PEM ends with its own newline and the caller adds another; a passphrase never contains line breaks.
+  const passphrase = input.slice(end).replace(/^[\r\n]+/, '').replace(/[\r\n]+$/, '');
+  if ([...passphrase].length < 12) throw new Error('backup passphrase must be at least 12 characters (got ' + [...passphrase].length + ')');
+  const key = createPrivateKey(input.slice(0, end));
+  writeFileSync(file, key.export({ format: 'pem', type: 'pkcs8', cipher: 'aes-256-cbc', passphrase }));
+  const reopened = createPrivateKey({ key: readFileSync(file, 'utf8'), passphrase });
+  const publicOf = (k) => createPublicKey(k).export({ format: 'der', type: 'spki' }).toString('base64');
+  if (publicOf(reopened) !== publicOf(key)) throw new Error('backup check failed: the backup does not reopen to the same key');
+  process.stdout.write('encrypted backup written to ' + file + ' and checked (public key ' + publicOf(key) + ')\n');
+} else if (mode === 'restore' && file) {
+  const passphrase = stdin().replace(/^[\r\n]+/, '').replace(/[\r\n]+$/, '');
+  process.stdout.write(createPrivateKey({ key: readFileSync(file, 'utf8'), passphrase }).export({ format: 'pem', type: 'pkcs8' }));
 } else {
-  process.stderr.write('usage: release-signing.mjs keygen | sign <file> | verify <file> <publicKey> | backup <out>\n');
+  process.stderr.write('usage: release-signing.mjs keygen | sign <file> | verify <file> <publicKey> | backup <out> | restore <in>\n');
   process.exit(2);
 }
