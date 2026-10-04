@@ -23,17 +23,27 @@ internal static class AutoUpdate
 
     internal static Dictionary<string, object> ReadState()
     {
+        var file = Path.Combine(DataDir(), "auto-update.json");
         try
         {
-            var file = Path.Combine(DataDir(), "auto-update.json");
-            if (File.Exists(file))
-            {
-                var state = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
-                if (state != null) return state;
-            }
+            var state = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file, Encoding.UTF8));
+            if (state != null) return state;
+            return Problem("설정 파일이 비어 있습니다.");
         }
-        catch (Exception) { }
-        return new Dictionary<string, object>();
+        catch (FileNotFoundException) { return new Dictionary<string, object>(); } // iron-laws: ignore[IL-301] no file yet means automatic updates were never turned on
+        catch (DirectoryNotFoundException) { return new Dictionary<string, object>(); } // iron-laws: ignore[IL-301] no data folder yet means the default (off)
+        catch (IOException e) { return Problem(e.Message); } // iron-laws: ignore[IL-305] shown only to the local Windows user in the program window
+        catch (UnauthorizedAccessException e) { return Problem(e.Message); } // iron-laws: ignore[IL-305] shown only to the local Windows user in the program window
+        catch (ArgumentException e) { return Problem(e.Message); } // iron-laws: ignore[IL-305] shown only to the local Windows user in the program window
+        catch (InvalidOperationException e) { return Problem(e.Message); } // iron-laws: ignore[IL-305] shown only to the local Windows user in the program window
+    }
+
+    /// <summary>A damaged or unreadable settings file is shown to the user instead of looking like "off".</summary>
+    private static Dictionary<string, object> Problem(string message)
+    {
+        var state = new Dictionary<string, object>();
+        state["problem"] = message;
+        return state;
     }
 
     internal static bool Enabled(Dictionary<string, object> state)
@@ -75,7 +85,8 @@ internal static class AutoUpdate
             var error = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(timeoutMs))
             {
-                try { process.Kill(); } catch (Exception) { }
+                try { process.Kill(); }
+                catch (InvalidOperationException) { } // iron-laws: ignore[IL-301] the process already exited between the timeout and Kill
                 throw new InvalidOperationException("자동 업데이트 작업이 너무 오래 걸려 중단했습니다.");
             }
             if (process.ExitCode != 0)

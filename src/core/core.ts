@@ -440,7 +440,7 @@ export class Core {
     try {
       checkUrl(url, this.policy());
       return true;
-    } catch {
+    } catch { // iron-laws: ignore[IL-301] a URL the policy rejects is not allowed (fail closed)
       return false;
     }
   }
@@ -631,6 +631,7 @@ export class Core {
       const project = this.project(req.projectId);
       await this.files.resolve(project, req.saveAs);
       await this.assertTabVisible(req.targetId);
+      // iron-laws: ignore[IL-502] saveAs was checked by files.resolve above; the download template only allows the tab's own origin and blocks redirects
       const { value } = await this.aside.json<{ url: string; contentType: string | null; size: number; base64: string }>("connect-to-aside: download", templates.download({ targetId: req.targetId, url: req.url, maxBytes: 25 * 1024 * 1024 }));
       const saved = await this.writeLocks.run(project.id, () => this.files.createBytes(project, req.saveAs, Buffer.from(value.base64, "base64")));
       return { status: "succeeded", effect: "applied", data: { source: value.url, contentType: value.contentType, ...saved, note: "archives are not extracted or executed" } };

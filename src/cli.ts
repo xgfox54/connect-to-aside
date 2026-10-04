@@ -39,7 +39,7 @@ function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
+  } catch { // iron-laws: ignore[IL-301] signal 0 throws when the process does not exist; that is the answer
     return false;
   }
 }
@@ -258,6 +258,7 @@ function relayCmd(sub: string | undefined): void {
       c.relay.url = null;
     });
   }
+  // iron-laws: ignore[AI-112] prints whether the relay secret file exists (true/false), never the secret
   console.log(JSON.stringify({ relay: cfg.get().relay, secretPresent: existsSync(dataPath("relay-secret")) }, null, 2));
 }
 

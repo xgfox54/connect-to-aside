@@ -151,7 +151,7 @@ export class FileService {
           let text: string;
           try {
             text = decodeText(await readFile(abs)).text;
-          } catch {
+          } catch { // iron-laws: ignore[IL-301] search skips files it cannot read, as documented for file_search
             continue;
           }
           const lines = text.split(/\r?\n/);

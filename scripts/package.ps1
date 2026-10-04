@@ -84,6 +84,14 @@ try {
   $sums = $outputs | ForEach-Object { "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_).Hash.ToLower(), (Split-Path -Leaf $_) }
   [IO.File]::WriteAllLines((Join-Path $stageOutput 'SHA256SUMS.txt'), [string[]]$sums, [Text.UTF8Encoding]::new($false))
   Copy-Item -LiteralPath ($outputs + (Join-Path $stageOutput 'SHA256SUMS.txt')) -Destination $release -Force
+  # Installed apps only auto-update to releases whose SHA256SUMS.txt carries the release signature.
+  $signingKey = Join-Path $env:USERPROFILE '.connect-to-aside-release\release-signing-key.dpapi'
+  if (Test-Path -LiteralPath $signingKey) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'release-key.ps1') -Mode sign -File (Join-Path $release 'SHA256SUMS.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'release signing failed' }
+  } else {
+    Write-Warning 'Release signing key not found: SHA256SUMS.txt is unsigned, so installed apps will not auto-update to this build.'
+  }
   $sums
 } finally {
   $resolvedStage = [IO.Path]::GetFullPath($stageRoot)

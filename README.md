@@ -11,7 +11,7 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-1.2.0.exe` 실행
+1. `connect-to-aside-setup-1.2.1.exe` 실행
 2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
 3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
 4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
@@ -19,7 +19,7 @@
 
 관리 페이지는 Connect to Aside가 실행 중일 때 브라우저 주소창에 **http://127.0.0.1:47901** (또는 http://localhost:47901)을 입력해 열 수 있습니다. 즐겨찾기에 추가해 두면 편합니다. 프로그램 창이나 트레이 메뉴의 **관리 페이지 열기**도 그대로 사용할 수 있습니다.
 
-**자동 업데이트:** 프로그램 창·트레이 메뉴의 **새 버전 자동 업데이트**나 관리 페이지의 **자동 업데이트**를 체크하면, 프로그램이 켜져 있는 동안 6시간마다 [GitLab 릴리스](https://gitlab.aigov.go.kr/memory365/connect-to-aside/-/releases)에서 새 버전을 확인해 설치합니다. 받은 설치 파일이 릴리스의 해시 목록과 맞을 때만 실행하고, ChatGPT 작업이 진행 중이면 끝난 뒤 설치합니다. 처음에는 꺼져 있습니다.
+**자동 업데이트:** 프로그램 창·트레이 메뉴의 **새 버전 자동 업데이트**나 관리 페이지의 **자동 업데이트**를 체크하면, 프로그램이 켜져 있는 동안 6시간마다 [GitLab 릴리스](https://gitlab.aigov.go.kr/memory365/connect-to-aside/-/releases)에서 새 버전을 확인해 설치합니다. 배포자 서명이 맞는 해시 목록과 설치 파일이 일치할 때만 실행하고, ChatGPT 작업이 진행 중이면 끝난 뒤 설치합니다. 처음에는 꺼져 있습니다.
 
 자세한 내용: [docs/QUICKSTART_WINDOWS.md](docs/QUICKSTART_WINDOWS.md)
 
@@ -73,7 +73,8 @@ npm run build
 npm test                     # 단위·통합 테스트 (OAuth 전체 흐름 포함)
 node scripts/fixture-server.mjs 47811   # 다른 창에서
 node scripts/e2e-aside.mjs   # 실제 Aside Browser 종단간 시험
-powershell -File scripts/package.ps1    # ZIP + 설치 파일 + SHA256SUMS
+powershell -File scripts/package.ps1    # ZIP + 설치 파일 + SHA256SUMS (+ 서명 키가 있으면 SHA256SUMS.txt.sig)
+powershell -File scripts/release-key.ps1 -Mode backup -Out D:\backup\cta-release-key.pem   # 서명 키 암호화 백업 (암호 입력)
 ```
 
 문서: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [docs/TEST_REPORT.md](docs/TEST_REPORT.md) · [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)

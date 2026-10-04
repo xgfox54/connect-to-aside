@@ -2,7 +2,7 @@ export const ADMIN_PAGE = String.raw`<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect to Aside 관리</title>
 <link rel="icon" type="image/png" href="/icon.png">
-<script>document.documentElement.dataset.theme = localStorage.getItem("cta_admin_theme") === "dark" ? "dark" : "light";</script>
+<script>/* iron-laws: ignore[AI-109] theme preference only, not an access decision */ document.documentElement.dataset.theme = localStorage.getItem("cta_admin_theme") === "dark" ? "dark" : "light";</script>
 <style>
 :root{color-scheme:light;--blue:#0173bc;--orange:#f18101;--green:#00a074;--ink:#1c2733;--muted:#51606f;--line:#d8dee5;--bg:#f6f8fa;--surface:#fff;--field:#fff;--primary-ink:#fff;--good-ink:#006b4e;--warn-ink:#9a5200;--danger:#c62828}
 :root[data-theme="dark"]{color-scheme:dark;--blue:#79c2f3;--orange:#f5b66c;--green:#57cba8;--ink:#e7edf4;--muted:#aebdcb;--line:#3b4b5a;--bg:#111820;--surface:#1c2732;--field:#14202b;--primary-ink:#0a2638;--good-ink:#8ce1c7;--warn-ink:#ffd08a;--danger:#ff9b9b}
@@ -58,6 +58,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 async function api(path, method = "GET", body) {
   const r = await fetch("/api/" + path, { method, headers: { "X-CTA-CSRF": "1", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) {
+    // iron-laws: ignore[AI-109] reload throttle timestamp; the server decides access
     const last = Number(sessionStorage.getItem("cta_reauth") || 0);
     if (Date.now() - last > 15000) { sessionStorage.setItem("cta_reauth", String(Date.now())); location.reload(); }
     throw new Error("프로그램이 다시 시작되어 관리 페이지를 새로 엽니다. 계속 보이면 주소창에 http://127.0.0.1:" + location.port + " 을 다시 입력하세요.");
@@ -82,6 +83,7 @@ const approvalSummary = (a) => { const d = a.display; if (a.kind === "command") 
 const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>확인 생략 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>다시 내 확인 받기</button>" : p.permissions.commands === "full" || p.permissions.commands === "off" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 폴더에 요청한 명령을 내 확인 없이 실행합니다. 끝나면 다시 내 확인을 받습니다.'>1시간 확인 생략</button>";
 let busy = false, startupDirty = false, updateDirty = false;
 const updateSummary = (u) => {
+  if (u.problem) return "현재 버전 " + u.currentVersion + " · 자동 업데이트 설정 파일을 읽지 못했습니다. 원하는 상태로 체크한 뒤 설정 저장을 누르면 다시 만듭니다.";
   const when = u.lastCheckedAt ? "마지막 확인 " + new Date(u.lastCheckedAt).toLocaleString() + " · " : "";
   const v = u.latestVersion || "";
   const text = { up_to_date: "최신 버전을 사용 중입니다.", available: "새 버전 " + v + "이(가) 있습니다.", waiting: "작업이 끝나면 새 버전 " + v + "을(를) 설치합니다.", installing: "새 버전 " + v + " 설치를 시작했습니다.", verified: "새 버전 " + v + " 파일을 확인했습니다.", failed: "확인하지 못했습니다. 다음 확인 때 다시 시도합니다." }[u.lastResult];

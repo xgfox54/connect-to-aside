@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { z } from "zod";
 import { dataPath } from "../core/appdata.js";
 import { readJson, writeJsonAtomic } from "../core/store.js";
 import { VERSION } from "../core/version.js";
+import { RELEASE_PUBLIC_KEYS } from "./releaseKey.js";
 
 /** GitLab project that publishes Connect to Aside releases. */
 export const RELEASE_API = "https://gitlab.aigov.go.kr/api/v4/projects/1251";
@@ -43,6 +44,7 @@ export interface UpdateOptions {
   currentVersion?: string;
   dryRun?: boolean;
   downloadDir?: string;
+  publicKeys?: readonly string[];
   isBusy?: () => Promise<boolean>;
   launch?: (installer: string) => void;
 }
@@ -53,10 +55,20 @@ export function readUpdateState(): UpdateState {
   let raw: unknown = {};
   try {
     raw = readJson<unknown>(stateFile(), {});
-  } catch {
+  } catch { // iron-laws: ignore[IL-301] a damaged file reads as defaults here; updateStateProblem() reports it to the user
     raw = {};
   }
   return stateSchema.parse(typeof raw === "object" && raw !== null ? raw : {});
+}
+
+/** A damaged settings file is reported instead of silently showing automatic updates as off. */
+export function updateStateProblem(): string | null {
+  try {
+    readJson<unknown>(stateFile(), {});
+    return null;
+  } catch (err) {
+    return (err as Error).message;
+  }
 }
 
 export function setAutoUpdate(enabled: boolean): UpdateState {
@@ -89,7 +101,7 @@ function isReleasePackageLink(url: string, apiBase: string, version: string, nam
   let decoded: string;
   try {
     decoded = decodeURIComponent(url);
-  } catch {
+  } catch { // iron-laws: ignore[IL-301] an undecodable link is rejected (fail closed)
     return false;
   }
   const roots = [apiBase, `${new URL(apiBase).origin}/api/v4/projects/${RELEASE_PROJECT_PATH}`];
@@ -109,19 +121,34 @@ async function download(url: string, maxBytes: number, timeoutMs: number): Promi
   return body;
 }
 
-/** Running commands or approvals the user has not answered yet must not be cut off by the installer. */
-async function bridgeBusy(): Promise<boolean> {
+/**
+ * Running commands or approvals the user has not answered yet must not be cut off by the installer.
+ * Only a bridge that is not running counts as idle; any other failure to ask counts as busy.
+ */
+export async function bridgeBusy(): Promise<boolean> {
   const runtime = readJson<{ adminPort?: number } | null>(dataPath("runtime.json"), null);
   if (!runtime?.adminPort) return false;
   try {
     const token = readFileSync(dataPath("admin-token"), "utf8").trim();
-    const res = await fetch(`http://127.0.0.1:${runtime.adminPort}/api/state`, { headers: { "X-CTA-Admin": token }, signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return false;
+    const res = await fetch(`http://127.0.0.1:${runtime.adminPort}/api/state`, { headers: { "X-CTA-Admin": token }, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return true;
     const state = (await res.json()) as { status?: { runningJobs?: number; pendingApprovals?: number } };
     return (state.status?.runningJobs ?? 0) > 0 || (state.status?.pendingApprovals ?? 0) > 0;
-  } catch {
-    return false;
+  } catch (err) {
+    const code = ((err as { cause?: { code?: string } }).cause ?? {}).code;
+    return code !== "ECONNREFUSED";
   }
+}
+
+function signedBy(data: Buffer, signatureText: string, publicKeys: readonly string[]): boolean {
+  const signature = Buffer.from(signatureText.trim(), "base64");
+  return publicKeys.some((key) => {
+    try {
+      return verify(null, data, createPublicKey({ key: Buffer.from(key, "base64"), format: "der", type: "spki" }), signature);
+    } catch { // iron-laws: ignore[IL-301] a malformed key or signature never verifies (fail closed)
+      return false;
+    }
+  });
 }
 
 /** The installer stops this app, replaces the files and starts it again hidden in the tray. */
@@ -152,15 +179,23 @@ export async function runUpdate(options: UpdateOptions): Promise<UpdateOutcome> 
     const setupName = `connect-to-aside-setup-${latestVersion}.exe`;
     const setup = release.assets.links.find((link) => link.name === setupName);
     const sums = release.assets.links.find((link) => link.name === "SHA256SUMS.txt");
+    const signature = release.assets.links.find((link) => link.name === "SHA256SUMS.txt.sig");
     if (!setup || !sums) throw new Error("the latest release has no installer or SHA256SUMS.txt");
-    for (const link of [setup, sums]) {
+    if (!signature) throw new Error("the latest release is not signed (SHA256SUMS.txt.sig is missing); not installing");
+    for (const link of [setup, sums, signature]) {
       // Accept files only from this project's package folder for exactly that version.
       if (!isReleasePackageLink(link.url, apiBase, latestVersion, link.name)) throw new Error(`refusing download outside the release package folder: ${link.url}`);
     }
     if (options.mode === "check") return finish("available");
     if (await (options.isBusy ?? bridgeBusy)()) return finish("waiting");
 
-    const sumsText = (await download(sums.url, 64 * 1024, 60_000)).toString("utf8");
+    // The checksum list must carry the release signature before any of its hashes are trusted.
+    const sumsBytes = await download(sums.url, 64 * 1024, 60_000);
+    const signatureText = (await download(signature.url, 4 * 1024, 60_000)).toString("utf8");
+    if (!signedBy(sumsBytes, signatureText, options.publicKeys ?? RELEASE_PUBLIC_KEYS)) {
+      throw new Error("SHA256SUMS.txt signature does not match the release key; not installing");
+    }
+    const sumsText = sumsBytes.toString("utf8");
     const expected = sumsText
       .split(/\r?\n/)
       .map((line) => /^([0-9a-fA-F]{64})\s+(\S+)\s*$/.exec(line))

@@ -1,3 +1,4 @@
+// iron-laws: ignore-file[IL-525] every /api route is mounted behind the router-wide authed() middleware; unauthenticated calls get 401 (tests/integration/connection.test.ts)
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
@@ -12,7 +13,7 @@ import { ADMIN_PAGE } from "./page.js";
 import { ICON_PNG } from "./icon.js";
 import { WindowsStartup } from "./startup.js";
 import { VERSION } from "../core/version.js";
-import { autoUpdateSupported, readUpdateState, setAutoUpdate } from "../update/autoUpdate.js";
+import { autoUpdateSupported, readUpdateState, setAutoUpdate, updateStateProblem } from "../update/autoUpdate.js";
 
 export function adminToken(): string {
   const file = dataPath("admin-token");
@@ -25,6 +26,7 @@ export function adminToken(): string {
 export class AdminServer {
   private readonly sessions = new Set<string>();
   private readonly nonces = new Map<string, number>();
+  private readonly apiHits: number[] = [];
   private server: Server | null = null;
   private readonly token = adminToken();
   private readonly startup = new WindowsStartup();
@@ -48,6 +50,7 @@ export class AdminServer {
   }
 
   private hasSession(req: Request): boolean {
+    // iron-laws: ignore[IL-504] RegExp.prototype.exec parses the cookie header; no process is started
     const cookie = /(?:^|;\s*)cta_admin=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
     return !!cookie && this.sessions.has(cookie);
   }
@@ -100,6 +103,17 @@ export class AdminServer {
       res.type("html").send(ADMIN_PAGE);
     });
     const api = express.Router();
+    // Local-only, but a runaway script or token guessing should not be able to hammer the admin API.
+    api.use((_req, res, next) => {
+      const now = Date.now();
+      while (this.apiHits.length > 0 && (this.apiHits[0] ?? 0) < now - 10_000) this.apiHits.shift();
+      if (this.apiHits.length >= 200) {
+        res.status(429).json({ error: "rate_limited", message: "요청이 너무 많습니다. 잠시 후 다시 시도하세요." });
+        return;
+      }
+      this.apiHits.push(now);
+      next();
+    });
     api.use((req, res, next) => (this.authed(req) ? next() : res.status(401).json({ error: "unauthorized" })));
     api.use(express.json({ limit: "64kb" }));
     const wrap = (fn: (req: Request) => unknown) => (req: Request, res: Response, _next: NextFunction) => {
@@ -116,7 +130,7 @@ export class AdminServer {
       wrap(async () => ({
         status: this.core.status(),
         startup: await this.startup.status(),
-        autoUpdate: { supported: autoUpdateSupported(), currentVersion: VERSION, ...readUpdateState() },
+        autoUpdate: { supported: autoUpdateSupported(), currentVersion: VERSION, ...readUpdateState(), problem: updateStateProblem() },
         connectionEnabled: this.core.config.get().connectionEnabled,
         projects: this.core.config.get().projects.map((p) => effectiveProject(p)),
         browserConfig: this.core.config.get().browser,

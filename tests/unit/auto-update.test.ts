@@ -1,19 +1,24 @@
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readUpdateState, runUpdate, setAutoUpdate } from '../../src/update/autoUpdate.js';
+import { bridgeBusy, readUpdateState, runUpdate, setAutoUpdate, updateStateProblem } from '../../src/update/autoUpdate.js';
 import { sandbox } from '../helpers.js';
 
 const installerBytes = Buffer.from('fake installer for 9.9.9');
+const releaseKey = generateKeyPairSync('ed25519');
+const otherKey = generateKeyPairSync('ed25519');
+const publicKeys = [releaseKey.publicKey.export({ format: 'der', type: 'spki' }).toString('base64')];
 let server: Server;
 let base: string;
 let release: { tag_name: string; assets: { links: { name: string; url: string }[] } };
 let sums: string;
+let signature: string;
 let downloads: string[];
 let dir: string;
+const signSums = (key = releaseKey.privateKey) => sign(null, Buffer.from(sums), key).toString('base64');
 
 beforeEach(async () => {
   dir = sandbox().data;
@@ -23,6 +28,7 @@ beforeEach(async () => {
     if (url === '/releases/permalink/latest') return res.end(JSON.stringify(release));
     downloads.push(url);
     if (url.endsWith('/SHA256SUMS.txt')) return res.end(sums);
+    if (url.endsWith('/SHA256SUMS.txt.sig')) return res.end(signature);
     if (url.endsWith('.exe')) return res.end(installerBytes);
     res.statusCode = 404;
     res.end();
@@ -33,14 +39,16 @@ beforeEach(async () => {
   release = { tag_name: 'v9.9.9', assets: { links: [
     { name: 'connect-to-aside-setup-9.9.9.exe', url: folder + 'connect-to-aside-setup-9.9.9.exe' },
     { name: 'SHA256SUMS.txt', url: folder + 'SHA256SUMS.txt' },
+    { name: 'SHA256SUMS.txt.sig', url: folder + 'SHA256SUMS.txt.sig' },
   ] } };
   sums = createHash('sha256').update(installerBytes).digest('hex') + '  connect-to-aside-setup-9.9.9.exe\n';
+  signature = signSums();
 });
 afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 const update = (extra: Partial<Parameters<typeof runUpdate>[0]> = {}) => {
   const launched: string[] = [];
-  const run = runUpdate({ mode: 'install', apiBase: base, currentVersion: '1.2.0', downloadDir: dir, isBusy: async () => false, launch: (p) => launched.push(p), ...extra });
+  const run = runUpdate({ mode: 'install', apiBase: base, currentVersion: '1.2.0', downloadDir: dir, publicKeys, isBusy: async () => false, launch: (p) => launched.push(p), ...extra });
   return { run, launched };
 };
 
@@ -70,11 +78,44 @@ describe('automatic update', () => {
   it('refuses an installer that does not match the checksum list', async () => {
     // Given a checksum list that does not match the served installer.
     sums = '0'.repeat(64) + '  connect-to-aside-setup-9.9.9.exe\n';
+    signature = signSums();
     const { run, launched } = update();
     // Then the installer is neither saved nor run.
     expect((await run).result).toBe('failed');
     expect(launched).toEqual([]);
     expect(existsSync(join(dir, 'connect-to-aside-setup-9.9.9.exe'))).toBe(false);
+  });
+
+  it('refuses a release without a signature before downloading anything', async () => {
+    // Given a release that has no SHA256SUMS.txt.sig.
+    release.assets.links = release.assets.links.filter((link) => link.name !== 'SHA256SUMS.txt.sig');
+    const { run, launched } = update();
+    // Then nothing is downloaded or run.
+    expect((await run).result).toBe('failed');
+    expect(downloads).toEqual([]);
+    expect(launched).toEqual([]);
+  });
+
+  it('refuses checksums signed by a key the app does not trust', async () => {
+    // Given an attacker who can publish releases but does not hold the release key.
+    signature = signSums(otherKey.privateKey);
+    const { run, launched } = update();
+    // Then the installer is never downloaded or run.
+    const outcome = await run;
+    expect(outcome.result).toBe('failed');
+    expect(outcome.detail).toMatch(/signature/);
+    expect(downloads.some((url) => url.endsWith('.exe'))).toBe(false);
+    expect(launched).toEqual([]);
+  });
+
+  it('refuses a validly signed list whose content was changed afterwards', async () => {
+    // Given a signature made for different checksum content.
+    signature = signSums();
+    sums = sums.replace(/^./, (c) => (c === 'a' ? 'b' : 'a'));
+    const { run, launched } = update();
+    // Then nothing is installed.
+    expect((await run).result).toBe('failed');
+    expect(launched).toEqual([]);
   });
 
   it('refuses download links outside the release package folder', async () => {
@@ -129,5 +170,54 @@ describe('automatic update', () => {
     expect(setAutoUpdate(false).enabled).toBe(false);
     // Then the stored file follows the last choice.
     expect(readUpdateState().enabled).toBe(false);
+  });
+
+  it('reports a damaged settings file instead of treating it as off', () => {
+    // Given a settings file that is not valid JSON.
+    writeFileSync(join(dir, 'auto-update.json'), '{ broken');
+    // Then the problem is reported and saving a choice repairs it.
+    expect(updateStateProblem()).not.toBeNull();
+    setAutoUpdate(true);
+    expect(updateStateProblem()).toBeNull();
+    expect(readUpdateState().enabled).toBe(true);
+  });
+});
+
+describe('busy check before installing', () => {
+  const bridge = async (respond: (res: import('node:http').ServerResponse) => void) => {
+    const srv = createServer((_req, res) => respond(res));
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    writeFileSync(join(dir, 'runtime.json'), JSON.stringify({ adminPort: (srv.address() as AddressInfo).port }));
+    writeFileSync(join(dir, 'admin-token'), 'token');
+    return srv;
+  };
+  const close = (srv: Server) => new Promise<void>((resolve) => srv.close(() => resolve()));
+
+  it('treats a bridge that never started as idle', async () => {
+    expect(await bridgeBusy()).toBe(false);
+  });
+
+  it('treats a bridge that is not listening as idle', async () => {
+    // Given runtime information for a port nobody listens on.
+    const srv = await bridge((res) => res.end('{}'));
+    await close(srv);
+    expect(await bridgeBusy()).toBe(false);
+  });
+
+  it('treats an error answer as busy so running work is not cut off', async () => {
+    const srv = await bridge((res) => { res.statusCode = 500; res.end(); });
+    expect(await bridgeBusy()).toBe(true);
+    await close(srv);
+  });
+
+  it('reports running commands or pending approvals as busy and nothing as idle', async () => {
+    let status = { runningJobs: 1, pendingApprovals: 0 };
+    const srv = await bridge((res) => res.end(JSON.stringify({ status })));
+    expect(await bridgeBusy()).toBe(true);
+    status = { runningJobs: 0, pendingApprovals: 1 };
+    expect(await bridgeBusy()).toBe(true);
+    status = { runningJobs: 0, pendingApprovals: 0 };
+    expect(await bridgeBusy()).toBe(false);
+    await close(srv);
   });
 });

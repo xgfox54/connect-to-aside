@@ -76,6 +76,13 @@ describe('local connection switch', () => {
   });
 
   it('requires local authentication to change Windows startup registration', async () => {
+    // Given a runaway local client, the admin API stops answering after its request budget.
+    const statuses = await Promise.all(Array.from({ length: 210 }, () => fetch(`http://127.0.0.1:${admin.port}/api/state`).then((r) => r.status)));
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(10);
+    expect(statuses.filter((s) => s === 401).length).toBe(200);
+  });
+
+  it('requires local authentication to change automatic update and startup settings', async () => {
     // Given no local admin credentials, automatic update cannot be switched on either.
     const update = await fetch(`http://127.0.0.1:${admin.port}/api/auto-update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
     expect(update.status).toBe(401);

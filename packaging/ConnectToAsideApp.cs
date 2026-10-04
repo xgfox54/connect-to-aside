@@ -237,6 +237,11 @@ internal sealed class ConnectionWindow : Form
         autoUpdate.Enabled = trayAutoUpdate.Enabled = true;
         var latest = AutoUpdate.Text(state, "latestVersion");
         string line;
+        if (AutoUpdate.Text(state, "problem").Length > 0)
+        {
+            autoUpdateHelp.Text = "자동 업데이트 설정 파일을 읽지 못했습니다.\n체크박스를 다시 선택하면 새로 만듭니다.";
+            return;
+        }
         switch (AutoUpdate.Text(state, "lastResult"))
         {
             case "up_to_date": line = "마지막 확인: 최신 버전을 사용 중입니다."; break;
@@ -295,7 +300,7 @@ internal sealed class ConnectionWindow : Form
             using (var response = (HttpWebResponse)request.GetResponse())
                 return response.StatusCode == HttpStatusCode.OK;
         }
-        catch (WebException) { return false; }
+        catch (WebException) { return false; } // iron-laws: ignore[IL-301] no answer from the local health port means "not ready", which the window shows
     }
 
     private bool Owned()
