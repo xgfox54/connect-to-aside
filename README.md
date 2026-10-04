@@ -19,6 +19,16 @@
 
 자세한 내용: [docs/QUICKSTART_WINDOWS.md](docs/QUICKSTART_WINDOWS.md)
 
+## Aside 브라우저 사용 준비
+
+ChatGPT가 Aside 브라우저를 다루게 하려면 아래 설정이 필요합니다. 파일 작업과 명령 실행은 이 설정 없이도 사용할 수 있습니다.
+
+1. Aside 브라우저 앱을 설치하고 실행한 뒤 로그인해 둡니다.
+2. Aside의 **Settings → Developers**에서 **Aside CLI**를 설치합니다. Connect to Aside는 이 CLI의 `aside mcp`로 브라우저에 연결합니다.
+3. 같은 화면의 **Skill & MCP**에서 **Enable Aside MCP server**를 켭니다.
+
+같은 화면의 **Aside Skills(Add skill to…)**는 Codex나 Claude Code 같은 코딩 도구에 Aside 사용법을 설치하는 기능입니다. Connect to Aside는 스킬을 쓰지 않으므로 켜지 않아도 됩니다.
+
 ## ChatGPT에 노출되는 도구 (34개)
 
 | 분야 | 도구 |
