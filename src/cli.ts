@@ -14,6 +14,7 @@ import { LocalApprovalOAuth } from "./security/oauth.js";
 import { HttpBridge } from "./transports/http.js";
 import { publishUpstream, relaySettings, waitForRelay } from "./transports/relay.js";
 import { findCloudflared, QuickTunnel } from "./transports/tunnel.js";
+import { readUpdateState, runUpdate, setAutoUpdate } from "./update/autoUpdate.js";
 
 const argv = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -295,6 +296,7 @@ const USAGE = `Connect to Aside ${VERSION}
   relay [set <https://고정주소> | off]      재시작해도 바뀌지 않는 ChatGPT 주소 (Cloudflare Worker 중계)
   approvals list | approve <id> | deny <id>
   oauth list | approve <id> | deny <id>
+  update status | on | off | check | install   자동 업데이트 설정과 GitLab 최신 버전 확인·설치
   status | doctor`;
 
 async function main(): Promise<void> {
@@ -336,6 +338,12 @@ async function main(): Promise<void> {
     }
     case "doctor":
       return doctor();
+    case "update": {
+      if (sub === "check" || sub === "install") console.log(JSON.stringify(await runUpdate({ mode: sub })));
+      else if (sub === "on" || sub === "off") console.log(JSON.stringify(setAutoUpdate(sub === "on")));
+      else console.log(JSON.stringify({ currentVersion: VERSION, ...readUpdateState() }));
+      return;
+    }
     default:
       console.log(USAGE);
   }

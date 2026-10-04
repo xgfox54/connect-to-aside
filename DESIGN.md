@@ -36,6 +36,7 @@ One document scroll owner. Main maximum width 1100px; page inset 24px, vertical 
 - Feedback: #msg role=status with aria-live=polite, reserves 1.5em.
 - Connection control reuses card, row, button and pill. Enabled means tools permitted; it must never claim that remote authentication or a ChatGPT call succeeded. Off blocks new calls and cancels pending approvals, but does not undo in-flight operations.
 - Startup setting reuses a labelled native checkbox and an explicit save button. Read Windows registration as the source of truth; keep an unsaved choice while polling. Explain that startup runs after Windows login, with the window hidden in the tray. No administrator privileges. Unsupported source-only launches show an explanation and disabled controls.
+- Automatic update setting uses the same checkbox and save pattern. The settings file is the source of truth for the tray, program window and admin page. Show the installed version and the last check result in plain words; never imply an update succeeded before the new version reports itself.
 - Use everyday Korean for permissions and status. Explain technical address formats with examples; keep protocol codes only in secondary troubleshooting details. Each control explains its actual effect without implying a successful remote connection.
 
 ## 6. Motion & Interaction

@@ -1,0 +1,133 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readUpdateState, runUpdate, setAutoUpdate } from '../../src/update/autoUpdate.js';
+import { sandbox } from '../helpers.js';
+
+const installerBytes = Buffer.from('fake installer for 9.9.9');
+let server: Server;
+let base: string;
+let release: { tag_name: string; assets: { links: { name: string; url: string }[] } };
+let sums: string;
+let downloads: string[];
+let dir: string;
+
+beforeEach(async () => {
+  dir = sandbox().data;
+  downloads = [];
+  server = createServer((req, res) => {
+    const url = decodeURIComponent(req.url ?? '');
+    if (url === '/releases/permalink/latest') return res.end(JSON.stringify(release));
+    downloads.push(url);
+    if (url.endsWith('/SHA256SUMS.txt')) return res.end(sums);
+    if (url.endsWith('.exe')) return res.end(installerBytes);
+    res.statusCode = 404;
+    res.end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const folder = `${base}/packages/generic/connect-to-aside/9.9.9/`;
+  release = { tag_name: 'v9.9.9', assets: { links: [
+    { name: 'connect-to-aside-setup-9.9.9.exe', url: folder + 'connect-to-aside-setup-9.9.9.exe' },
+    { name: 'SHA256SUMS.txt', url: folder + 'SHA256SUMS.txt' },
+  ] } };
+  sums = createHash('sha256').update(installerBytes).digest('hex') + '  connect-to-aside-setup-9.9.9.exe\n';
+});
+afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+const update = (extra: Partial<Parameters<typeof runUpdate>[0]> = {}) => {
+  const launched: string[] = [];
+  const run = runUpdate({ mode: 'install', apiBase: base, currentVersion: '1.2.0', downloadDir: dir, isBusy: async () => false, launch: (p) => launched.push(p), ...extra });
+  return { run, launched };
+};
+
+describe('automatic update', () => {
+  it('downloads a newer verified installer and starts it', async () => {
+    // Given a newer release whose installer matches its checksum list.
+    setAutoUpdate(true);
+    // When the updater installs.
+    const { run, launched } = update();
+    const outcome = await run;
+    // Then the verified installer is saved and launched, and the user's choice stays on.
+    expect(outcome).toMatchObject({ result: 'installing', latestVersion: '9.9.9' });
+    expect(launched).toEqual([join(dir, 'connect-to-aside-setup-9.9.9.exe')]);
+    expect(readFileSync(launched[0] ?? '')).toEqual(installerBytes);
+    expect(readUpdateState()).toMatchObject({ enabled: true, lastResult: 'installing', latestVersion: '9.9.9' });
+  });
+
+  it('does nothing when the installed version is already the latest', async () => {
+    // Given the installed version equals the latest release.
+    const { run, launched } = update({ currentVersion: '9.9.9' });
+    // Then nothing is downloaded or launched.
+    expect((await run).result).toBe('up_to_date');
+    expect(downloads).toEqual([]);
+    expect(launched).toEqual([]);
+  });
+
+  it('refuses an installer that does not match the checksum list', async () => {
+    // Given a checksum list that does not match the served installer.
+    sums = '0'.repeat(64) + '  connect-to-aside-setup-9.9.9.exe\n';
+    const { run, launched } = update();
+    // Then the installer is neither saved nor run.
+    expect((await run).result).toBe('failed');
+    expect(launched).toEqual([]);
+    expect(existsSync(join(dir, 'connect-to-aside-setup-9.9.9.exe'))).toBe(false);
+  });
+
+  it('refuses download links outside the release package folder', async () => {
+    // Given a release whose installer link points somewhere else.
+    release.assets.links[0] = { name: 'connect-to-aside-setup-9.9.9.exe', url: 'https://example.com/connect-to-aside-setup-9.9.9.exe' };
+    const { run, launched } = update();
+    // Then nothing is downloaded or run.
+    expect((await run).result).toBe('failed');
+    expect(downloads).toEqual([]);
+    expect(launched).toEqual([]);
+  });
+
+  it('accepts links that name the package folder by its encoded release tag', async () => {
+    // Given links in the form GitLab uses for tagged uploads, with encoded dots.
+    release.assets.links = release.assets.links.map((link) => ({ ...link, url: `${base}/packages/generic/connect-to-aside/v9%2E9%2E9/${link.name.replace(/\./g, '%2E')}` }));
+    const { run, launched } = update();
+    // Then the installer is verified and launched.
+    expect((await run).result).toBe('installing');
+    expect(launched).toHaveLength(1);
+  });
+
+  it('refuses encoded links that climb out of the package folder', async () => {
+    // Given an encoded path that tries to leave the version folder.
+    release.assets.links[0] = { name: 'connect-to-aside-setup-9.9.9.exe', url: `${base}/packages/generic/connect-to-aside/9.9.9/..%2F..%2Fother%2Fconnect-to-aside-setup-9.9.9.exe` };
+    const { run, launched } = update();
+    // Then nothing is downloaded or run.
+    expect((await run).result).toBe('failed');
+    expect(downloads).toEqual([]);
+    expect(launched).toEqual([]);
+  });
+
+  it('waits while ChatGPT work is running or awaiting approval', async () => {
+    // Given the bridge reports active work.
+    const { run, launched } = update({ isBusy: async () => true });
+    // Then installation is postponed without downloading.
+    expect((await run).result).toBe('waiting');
+    expect(downloads).toEqual([]);
+    expect(launched).toEqual([]);
+  });
+
+  it('reports a newer release in check mode without downloading', async () => {
+    // When only checking.
+    const outcome = await runUpdate({ mode: 'check', apiBase: base, currentVersion: '1.2.0' });
+    // Then the new version is reported and nothing is downloaded.
+    expect(outcome).toMatchObject({ result: 'available', latestVersion: '9.9.9' });
+    expect(downloads).toEqual([]);
+  });
+
+  it('keeps the user choice when switching automatic updates on and off', () => {
+    // When the setting is toggled.
+    expect(setAutoUpdate(true).enabled).toBe(true);
+    expect(setAutoUpdate(false).enabled).toBe(false);
+    // Then the stored file follows the last choice.
+    expect(readUpdateState().enabled).toBe(false);
+  });
+});

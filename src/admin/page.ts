@@ -28,6 +28,10 @@ button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-wid
 <section aria-labelledby="h-startup"><h2 id="h-startup">PC를 켤 때 자동 실행</h2>
 <form id="startupForm" class="row"><label><input id="startupEnabled" type="checkbox" disabled> Windows 시작 시 자동 실행</label><button id="startupSave" class="primary" disabled>설정 저장</button><span id="startupState" class="pill">확인 중</span></form>
 <p class="muted" id="startupHelp">체크하면 Windows에 로그인할 때 프로그램이 자동으로 켜집니다. 창은 작업 표시줄 오른쪽 아래 아이콘으로 숨겨지고, ChatGPT 연결을 준비합니다. 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다.</p></section>
+<section aria-labelledby="h-update"><h2 id="h-update">자동 업데이트</h2>
+<form id="updateForm" class="row"><label><input id="updateEnabled" type="checkbox" disabled> 새 버전이 나오면 자동으로 업데이트</label><button id="updateSave" class="primary" disabled>설정 저장</button><span id="updateState" class="pill">확인 중</span></form>
+<p class="muted">체크하면 프로그램이 켜져 있는 동안 6시간마다 GitLab에 새 버전이 올라왔는지 확인하고, 있으면 받아서 설치합니다. 받은 파일이 손상되거나 바뀌지 않았는지 확인한 뒤에만 설치합니다. ChatGPT가 명령을 실행 중이거나 내 확인을 기다리는 작업이 있으면 끝난 뒤 설치합니다. 설치하는 동안 1분 정도 연결이 끊겼다가 다시 연결되며, 작업 폴더와 연결 설정은 그대로 유지됩니다.</p>
+<p class="muted" id="updateInfo"></p></section>
 <section aria-labelledby="h-connection"><h2 id="h-connection">ChatGPT의 PC 작업 허용</h2>
 <div class="row"><span id="toolAccess" class="pill">확인 중</span><button id="connection" type="button" disabled>확인 중</button></div>
 <p class="muted">허용하면 ChatGPT가 아래에 정한 범위에서 파일을 다루고, 명령을 실행하고, 브라우저를 사용할 수 있습니다. 차단하면 새 요청을 받지 않고 기다리던 승인도 취소합니다. 이 선택은 프로그램을 다시 켜도 유지됩니다. 이미 실행 중인 명령은 위의 ‘실행 중인 명령 중단’으로 멈추세요. 연결 프로그램을 끄려면 오른쪽 아래 아이콘 메뉴의 ‘연결 끄기’를 누르세요.</p>
@@ -76,7 +80,13 @@ const projectName = (s, id) => s.projects.find((p) => p.id === id)?.name || id |
 const kindLabel = { command: "명령 실행", browser_submit: "브라우저 전송", browser_batch: "브라우저 여러 단계 조작", browser_upload: "파일 업로드", file_delete_permanent: "파일 영구 삭제" };
 const approvalSummary = (a) => { const d = a.display; if (a.kind === "command") return "실행할 명령: " + (Array.isArray(d.command) ? d.command.join(" ") : d.command) + " / 작업 위치: " + (d.cwd || "."); if (a.kind === "file_delete_permanent") return "영구 삭제할 파일·폴더: " + (d.delete || []).map((x) => x.path).join(", ") + " (복구할 수 없습니다)"; return "대상: " + (d.page || d.path || "아래 세부 내용 확인"); };
 const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>확인 생략 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>다시 내 확인 받기</button>" : p.permissions.commands === "full" || p.permissions.commands === "off" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 폴더에 요청한 명령을 내 확인 없이 실행합니다. 끝나면 다시 내 확인을 받습니다.'>1시간 확인 생략</button>";
-let busy = false, startupDirty = false;
+let busy = false, startupDirty = false, updateDirty = false;
+const updateSummary = (u) => {
+  const when = u.lastCheckedAt ? "마지막 확인 " + new Date(u.lastCheckedAt).toLocaleString() + " · " : "";
+  const v = u.latestVersion || "";
+  const text = { up_to_date: "최신 버전을 사용 중입니다.", available: "새 버전 " + v + "이(가) 있습니다.", waiting: "작업이 끝나면 새 버전 " + v + "을(를) 설치합니다.", installing: "새 버전 " + v + " 설치를 시작했습니다.", verified: "새 버전 " + v + " 파일을 확인했습니다.", failed: "확인하지 못했습니다. 다음 확인 때 다시 시도합니다." }[u.lastResult];
+  return "현재 버전 " + u.currentVersion + (text ? " · " + when + text : u.enabled ? " · 곧 새 버전을 확인합니다." : "");
+};
 async function refresh() {
   if (busy) return;
   const y = window.scrollY;
@@ -88,6 +98,13 @@ async function refresh() {
   $("startupState").textContent = s.startup.supported ? (s.startup.enabled ? "자동 실행 켜짐" : "자동 실행 꺼짐") : "설치 후 사용 가능";
   $("startupState").className = "pill " + (s.startup.enabled ? "ok" : "warn");
   if (s.startup.message) $("startupHelp").textContent = s.startup.message;
+  const u = s.autoUpdate;
+  $("updateEnabled").disabled = !u.supported;
+  $("updateSave").disabled = !u.supported;
+  if (!updateDirty) $("updateEnabled").checked = u.enabled;
+  $("updateState").textContent = u.supported ? (u.enabled ? "자동 업데이트 켜짐" : "자동 업데이트 꺼짐") : "설치 후 사용 가능";
+  $("updateState").className = "pill " + (u.enabled ? "ok" : "warn");
+  $("updateInfo").textContent = updateSummary(u);
   const c = s.status.connection;
   $("conn").textContent = "연결 방식: " + (c.mode === "stdio" ? "OpenAI 보안 연결" : "웹 주소로 연결"); $("conn").className = "pill";
   $("toolAccess").textContent = s.connectionEnabled ? "ChatGPT 작업 허용 중" : "ChatGPT 작업 차단 중";
@@ -137,6 +154,8 @@ document.addEventListener("change", async (e) => {
   refresh();
 });
 $("startupEnabled").addEventListener("change", () => { startupDirty = true; $("startupState").textContent = "저장을 눌러 적용하세요"; });
+$("updateEnabled").addEventListener("change", () => { updateDirty = true; $("updateState").textContent = "저장을 눌러 적용하세요"; });
+$("updateForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("updateSave").disabled = $("updateEnabled").disabled = true; try { const r = await api("auto-update", "POST", { enabled: $("updateEnabled").checked }); updateDirty = false; say(r.enabled ? "자동 업데이트를 켰습니다. 잠시 뒤 새 버전을 확인합니다." : "자동 업데이트를 껐습니다. 새 버전은 GitLab 릴리스에서 직접 받아 설치하세요."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("startupForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("startupSave").disabled = $("startupEnabled").disabled = true; try { const r = await api("startup", "POST", { enabled: $("startupEnabled").checked }); startupDirty = false; say(r.enabled ? "Windows에 로그인할 때 자동으로 실행하도록 저장했습니다." : "Windows 자동 실행을 껐습니다. 지금 실행 중인 프로그램은 계속 켜져 있습니다."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("addForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("projects", "POST", { root: $("root").value, name: $("pname").value, preset: $("preset").value }); $("root").value = ""; $("pname").value = ""; say("작업 폴더를 등록했습니다."); } catch (err) { say(err.message, true); } refresh(); });
 $("brForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("browser", "POST", { access: $("bAccess").value, allowedOrigins: $("bOrigins").value.split(",").map((x) => x.trim()).filter(Boolean), allowedLoopbackPorts: $("bPorts").value.split(",").map((x) => Number(x.trim())).filter((n) => n > 0) }); say("브라우저 설정을 저장했습니다."); } catch (err) { say(err.message, true); } refresh(); });

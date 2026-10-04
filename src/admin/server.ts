@@ -11,6 +11,8 @@ import type { LocalApprovalOAuth } from "../security/oauth.js";
 import { ADMIN_PAGE } from "./page.js";
 import { ICON_PNG } from "./icon.js";
 import { WindowsStartup } from "./startup.js";
+import { VERSION } from "../core/version.js";
+import { autoUpdateSupported, readUpdateState, setAutoUpdate } from "../update/autoUpdate.js";
 
 export function adminToken(): string {
   const file = dataPath("admin-token");
@@ -114,6 +116,7 @@ export class AdminServer {
       wrap(async () => ({
         status: this.core.status(),
         startup: await this.startup.status(),
+        autoUpdate: { supported: autoUpdateSupported(), currentVersion: VERSION, ...readUpdateState() },
         connectionEnabled: this.core.config.get().connectionEnabled,
         projects: this.core.config.get().projects.map((p) => effectiveProject(p)),
         browserConfig: this.core.config.get().browser,
@@ -126,6 +129,11 @@ export class AdminServer {
     api.post("/startup", wrap((req) => {
       const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
       return this.startup.set(enabled);
+    }));
+    api.post("/auto-update", wrap((req) => {
+      const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+      if (!autoUpdateSupported()) throw new BridgeError("AUTO_UPDATE_UNAVAILABLE", "자동 업데이트는 Windows 설치 프로그램으로 설치한 뒤 사용할 수 있습니다.");
+      return setAutoUpdate(enabled);
     }));
     api.post("/oauth/:id", wrap((req) => this.oauth.decide(String(req.params.id), req.body?.decision === "approve")));
     api.post(

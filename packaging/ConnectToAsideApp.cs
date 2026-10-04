@@ -52,6 +52,14 @@ internal sealed class ConnectionWindow : Form
     private readonly ToolStripMenuItem trayDisconnect = new ToolStripMenuItem("연결 끄기");
     private readonly CheckBox startup = new CheckBox();
     private readonly ToolStripMenuItem trayStartup = new ToolStripMenuItem("Windows 시작 시 자동 실행");
+    private readonly CheckBox autoUpdate = new CheckBox();
+    private readonly Label autoUpdateHelp = new Label();
+    private readonly ToolStripMenuItem trayAutoUpdate = new ToolStripMenuItem("새 버전 자동 업데이트");
+    private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+    private bool updatingAutoUpdate;
+    private bool autoUpdateSaving;
+    private bool updateRunning;
+    private DateTime nextUpdateCheck = DateTime.Now.AddMinutes(2);
     private bool startHidden;
     private bool updatingStartup;
     private bool startupSaving;
@@ -66,8 +74,8 @@ internal sealed class ConnectionWindow : Form
     {
         this.startHidden = startHidden;
         Text = "Connect to Aside";
-        ClientSize = new Size(510, 315);
-        MinimumSize = new Size(510, 355);
+        ClientSize = new Size(510, 400);
+        MinimumSize = new Size(510, 440);
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Malgun Gothic", 10F);
@@ -97,7 +105,15 @@ internal sealed class ConnectionWindow : Form
         startup.Enabled = false;
         startup.CheckedChanged += async delegate { if (!updatingStartup) await SaveStartup(startup.Checked); };
         var startupHelp = new Label { Text = "Windows에 로그인하면 연결을 켭니다.\n창은 오른쪽 아래 아이콘으로 숨겨집니다.", Location = new Point(24, 265), Size = new Size(460, 44), ForeColor = detail.ForeColor };
-        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin, startup, startupHelp });
+        autoUpdate.Text = "새 버전 자동 업데이트";
+        autoUpdate.SetBounds(24, 312, 450, 28);
+        autoUpdate.Enabled = false;
+        autoUpdate.CheckedChanged += async delegate { if (!updatingAutoUpdate) await SaveAutoUpdate(autoUpdate.Checked); };
+        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n작업 중이면 끝난 뒤 설치합니다.";
+        autoUpdateHelp.Location = new Point(24, 349);
+        autoUpdateHelp.Size = new Size(460, 44);
+        autoUpdateHelp.ForeColor = detail.ForeColor;
+        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin, startup, startupHelp, autoUpdate, autoUpdateHelp });
 
         tray.Icon = AppIcon(SystemInformation.SmallIconSize);
         tray.Text = "Connect to Aside";
@@ -116,12 +132,18 @@ internal sealed class ConnectionWindow : Form
         trayStartup.Enabled = false;
         trayStartup.Click += async delegate { await SaveStartup(!trayStartup.Checked); };
         menu.Items.Add(trayStartup);
+        trayAutoUpdate.Enabled = false;
+        trayAutoUpdate.Click += async delegate { await SaveAutoUpdate(!trayAutoUpdate.Checked); };
+        menu.Items.Add(trayAutoUpdate);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("완전히 종료", null, delegate { exiting = true; Close(); });
         tray.ContextMenuStrip = menu;
 
         timer.Interval = 2000;
         timer.Tick += async delegate { await RefreshStatus(); };
+        updateTimer.Interval = 60000;
+        updateTimer.Tick += async delegate { await AutoUpdateTick(); };
+        updateTimer.Start();
         Shown += delegate { timer.Start(); StartTunnel(); };
         Resize += delegate { if (WindowState == FormWindowState.Minimized) HideToTray(); };
         FormClosing += delegate(object sender, FormClosingEventArgs e)
@@ -175,6 +197,78 @@ internal sealed class ConnectionWindow : Form
             MessageBox.Show(e.Message, "Connect to Aside");
         }
         finally { startupSaving = false; startup.Enabled = trayStartup.Enabled = true; }
+    }
+
+    private void ShowAutoUpdate(bool enabled)
+    {
+        updatingAutoUpdate = true;
+        autoUpdate.Checked = enabled;
+        trayAutoUpdate.Checked = enabled;
+        updatingAutoUpdate = false;
+    }
+
+    private async Task SaveAutoUpdate(bool enabled)
+    {
+        if (autoUpdateSaving) return;
+        autoUpdateSaving = true;
+        autoUpdate.Enabled = trayAutoUpdate.Enabled = false;
+        try
+        {
+            await Task.Run(() => AutoUpdate.SetEnabled(enabled));
+            ShowAutoUpdate(enabled);
+            if (enabled) nextUpdateCheck = DateTime.Now.AddSeconds(15);
+        }
+        catch (Exception e)
+        {
+            ShowAutoUpdate(!enabled);
+            MessageBox.Show(e.Message, "Connect to Aside");
+        }
+        finally { autoUpdateSaving = false; autoUpdate.Enabled = trayAutoUpdate.Enabled = true; }
+    }
+
+    /// <summary>Reflects the setting file, which the admin page can also change.</summary>
+    private void RefreshAutoUpdate()
+    {
+        if (autoUpdateSaving) return;
+        var state = AutoUpdate.ReadState();
+        var enabled = AutoUpdate.Enabled(state);
+        if (enabled && !autoUpdate.Checked && autoUpdate.Enabled) nextUpdateCheck = DateTime.Now.AddSeconds(15);
+        ShowAutoUpdate(enabled);
+        autoUpdate.Enabled = trayAutoUpdate.Enabled = true;
+        var latest = AutoUpdate.Text(state, "latestVersion");
+        string line;
+        switch (AutoUpdate.Text(state, "lastResult"))
+        {
+            case "up_to_date": line = "마지막 확인: 최신 버전을 사용 중입니다."; break;
+            case "available": line = "새 버전 " + latest + "이(가) 있습니다."; break;
+            case "waiting": line = "작업이 끝나면 새 버전 " + latest + "을(를) 설치합니다."; break;
+            case "installing": line = "새 버전 " + latest + " 설치를 시작했습니다."; break;
+            case "failed": line = "마지막 확인에 실패했습니다. 나중에 다시 시도합니다."; break;
+            default: line = "작업 중이면 끝난 뒤 설치합니다."; break;
+        }
+        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n" + line;
+    }
+
+    private async Task AutoUpdateTick()
+    {
+        if (updateRunning || closing || autoUpdateSaving || DateTime.Now < nextUpdateCheck) return;
+        if (!AutoUpdate.Enabled(AutoUpdate.ReadState())) return;
+        updateRunning = true;
+        try
+        {
+            var outcome = await Task.Run(() => AutoUpdate.Install());
+            var result = outcome == null ? "failed" : outcome.result;
+            if (result == "installing")
+            {
+                tray.ShowBalloonTip(8000, "Connect to Aside", "새 버전 " + outcome.latestVersion + "을(를) 설치합니다. 1분 정도 연결이 끊겼다가 다시 연결됩니다.", ToolTipIcon.Info);
+                nextUpdateCheck = DateTime.Now.AddMinutes(30);
+            }
+            else if (result == "waiting") nextUpdateCheck = DateTime.Now.AddMinutes(30);
+            else if (result == "failed") nextUpdateCheck = DateTime.Now.AddHours(1);
+            else nextUpdateCheck = DateTime.Now.AddHours(6);
+        }
+        catch (Exception) { nextUpdateCheck = DateTime.Now.AddHours(1); }
+        finally { updateRunning = false; RefreshAutoUpdate(); }
     }
 
     private void HideToTray()
@@ -255,6 +349,7 @@ internal sealed class ConnectionWindow : Form
         try
         {
             ShowStatus(await Task.Run(() => Ready()));
+            RefreshAutoUpdate();
             if (!startupSaving)
             {
                 var revision = startupRevision;

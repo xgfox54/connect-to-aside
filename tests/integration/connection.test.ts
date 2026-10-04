@@ -76,6 +76,9 @@ describe('local connection switch', () => {
   });
 
   it('requires local authentication to change Windows startup registration', async () => {
+    // Given no local admin credentials, automatic update cannot be switched on either.
+    const update = await fetch(`http://127.0.0.1:${admin.port}/api/auto-update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+    expect(update.status).toBe(401);
     // Given no local admin credentials.
     // When a caller tries to enable Windows startup.
     const response = await fetch(`http://127.0.0.1:${admin.port}/api/startup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
