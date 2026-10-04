@@ -21,26 +21,32 @@ code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.m
 button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-width:100%}#projects,#approvals,#ops,#oauth{overflow-x:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--muted)}#msg{min-height:1.5em}
 </style></head><body>
-<header><img src="/icon.png" alt="" width="36" height="36" class="logo"><h1>Connect to Aside</h1><span id="mode" class="pill">웹 ChatGPT 직접 실행 모드</span><span id="conn" class="pill">연결 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span>
-<span style="flex:1"></span><button id="theme" type="button" aria-pressed="false">다크 모드</button><button id="stop" class="danger">모든 신규 변경 중지</button><button id="cancelJobs" class="danger">실행 중 명령 취소</button></header>
+<header><img src="/icon.png" alt="" width="36" height="36" class="logo"><h1>Connect to Aside</h1><span id="mode" class="pill">ChatGPT와 내 PC 연결</span><span id="conn" class="pill">연결 방식 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span>
+<span style="flex:1"></span><button id="theme" type="button" aria-pressed="false">어두운 화면</button><button id="stop" class="danger">새 작업 잠시 멈추기</button><button id="cancelJobs" class="danger">실행 중인 명령 중단</button></header>
 <main>
 <p id="msg" role="status" aria-live="polite"></p>
-<section aria-labelledby="h-connection"><h2 id="h-connection">GPT 도구 연결</h2>
+<section aria-labelledby="h-startup"><h2 id="h-startup">PC를 켤 때 자동 실행</h2>
+<form id="startupForm" class="row"><label><input id="startupEnabled" type="checkbox" disabled> Windows 시작 시 자동 실행</label><button id="startupSave" class="primary" disabled>설정 저장</button><span id="startupState" class="pill">확인 중</span></form>
+<p class="muted" id="startupHelp">체크하면 Windows에 로그인할 때 프로그램이 자동으로 켜집니다. 창은 작업 표시줄 오른쪽 아래 아이콘으로 숨겨지고, ChatGPT 연결을 준비합니다. 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다.</p></section>
+<section aria-labelledby="h-connection"><h2 id="h-connection">ChatGPT의 PC 작업 허용</h2>
 <div class="row"><span id="toolAccess" class="pill">확인 중</span><button id="connection" type="button" disabled>확인 중</button></div>
-<p class="muted">끄면 Secure Tunnel·OAuth 방식 모두 새 도구 호출을 차단하고 승인 대기를 취소합니다. 설정은 재시작 후에도 유지됩니다. 실행 중인 명령은 위의 ‘실행 중 명령 취소’로 중단하세요. 터널 자체를 종료하려면 트레이의 ‘연결 끄기’를 사용하세요.</p></section>
+<p class="muted">허용하면 ChatGPT가 아래에 정한 범위에서 파일을 다루고, 명령을 실행하고, 브라우저를 사용할 수 있습니다. 차단하면 새 요청을 받지 않고 기다리던 승인도 취소합니다. 이 선택은 프로그램을 다시 켜도 유지됩니다. 이미 실행 중인 명령은 위의 ‘실행 중인 명령 중단’으로 멈추세요. 연결 프로그램을 끄려면 오른쪽 아래 아이콘 메뉴의 ‘연결 끄기’를 누르세요.</p>
+<p class="muted">‘새 작업 잠시 멈추기’는 파일을 바꾸거나 명령·브라우저 조작을 시작하는 일을 멈춥니다. 파일 읽기와 상태 확인은 가능합니다.</p></section>
 <section aria-labelledby="h-oauth"><h2 id="h-oauth">ChatGPT 연결 요청</h2><div id="oauth"></div>
-<p class="muted">ChatGPT 화면에 표시된 코드와 같을 때만 승인하세요. <span id="url"></span></p>
-<div class="row"><span id="clients" class="muted"></span><button id="revoke" class="danger">OAuth 토큰 폐기</button></div></section>
-<section aria-labelledby="h-appr"><h2 id="h-appr">승인 대기 (최신순)</h2><div id="approvals"></div></section>
-<section aria-labelledby="h-proj"><h2 id="h-proj">프로젝트와 권한</h2><div id="projects"></div>
+<p class="muted" id="connectionHelp">내가 ChatGPT에서 요청한 연결인지 확인하고, 두 화면의 확인 코드가 같을 때만 허용하세요. <span id="url"></span></p>
+<div class="row"><span id="clients" class="muted"></span><button id="revoke" class="danger">기존 로그인 연결 해제</button></div></section>
+<section aria-labelledby="h-appr"><h2 id="h-appr">내 확인을 기다리는 작업</h2><p class="muted">ChatGPT가 실행 전에 허락을 요청한 작업입니다. 내용을 확인하고 ‘허용’ 또는 ‘거절’을 누르세요. 남은 시간 안에 선택하지 않으면 실행되지 않습니다.</p><div id="approvals"></div></section>
+<section aria-labelledby="h-proj"><h2 id="h-proj">ChatGPT가 사용할 폴더</h2><p class="muted">작업할 폴더를 등록하고, 파일을 읽거나 바꿀 수 있는지 선택하세요. ‘명령 실행’은 프로그램 실행·설치 같은 PC 작업을 말합니다. 명령은 내 Windows 계정으로 실행되므로 등록한 폴더 밖에도 영향을 줄 수 있습니다.</p><div id="projects"></div>
 <form id="addForm" class="row" style="margin-top:12px"><label>폴더 경로 <input id="root" size="44" required placeholder="C:\Users\...\my-project"></label>
-<label>이름 <input id="pname" size="14"></label><label>권한 <select id="preset"><option value="full-access">전체 액세스 (파일 쓰기 + 명령 즉시 실행)</option><option value="full-write">파일 쓰기 + 명령 승인 후 실행</option><option value="files-only">파일만 쓰기</option><option value="read-only">읽기 전용</option></select></label>
-<button class="primary">추가</button></form></section>
-<section aria-labelledby="h-br"><h2 id="h-br">Aside 브라우저</h2><form id="brForm" class="row">
-<label>권한 <select id="bAccess"><option value="off">끔</option><option value="observe">관찰만</option><option value="control">조작 (전송·업로드는 승인)</option><option value="full">전체 (전송·업로드 승인 없음)</option></select></label>
-<label>허용 origin (쉼표, *=전체) <input id="bOrigins" size="30"></label><label>허용 localhost 포트 <input id="bPorts" size="14"></label><button class="primary">저장</button></form>
+<label>이름 <input id="pname" size="14"></label><label>허용 범위 <select id="preset"><option value="full-access">파일 변경 + 명령 바로 실행</option><option value="full-write">파일 변경 + 명령은 내 확인 후 실행</option><option value="files-only">파일만 변경, 명령 실행 안 함</option><option value="read-only">파일 내용 보기만</option></select></label>
+<button class="primary">폴더 등록</button></form><p class="muted">‘비밀번호·키 파일’은 로그인 정보나 API 키 등이 담길 수 있는 파일입니다. 따로 허용하지 않으면 읽기·변경·업로드를 차단합니다. ‘1시간 확인 생략’은 명령 실행 전 확인만 잠시 생략하며, 시간이 끝나면 다시 내 확인을 받습니다.</p></section>
+<section aria-labelledby="h-br"><h2 id="h-br">ChatGPT의 Aside 브라우저 사용</h2><p class="muted">Aside 브라우저에서 페이지를 읽고 버튼을 누르는 일을 허용합니다. ‘전송’은 글 게시나 양식 제출, ‘업로드’는 사이트에 파일 올리기를 뜻합니다.</p><form id="brForm" class="row">
+<label>허용 범위 <select id="bAccess"><option value="off">사용 안 함</option><option value="observe">페이지 내용 보기만</option><option value="control">조작 허용 (전송·업로드 확인)</option><option value="full">전송·파일 올리기까지 바로 실행</option></select></label>
+<label>접속을 허용할 사이트 주소 <input id="bOrigins" size="30" placeholder="https://example.com" aria-describedby="siteHelp"></label><label>이 PC의 웹페이지 번호 <input id="bPorts" size="14" placeholder="3000,8080" aria-describedby="portHelp"></label><button class="primary">설정 저장</button></form>
+<p class="muted" id="siteHelp">사이트 주소는 https://example.com처럼 주소 앞부분만 넣으세요. /로 시작하는 뒷부분은 빼고, 여러 주소는 쉼표로 구분합니다. *를 넣으면 모든 외부 사이트를 허용합니다.</p>
+<p class="muted" id="portHelp">이 PC에서 띄운 웹페이지 주소가 http://localhost:3000이면 3000을 넣으세요. 여러 번호는 쉼표로 구분합니다. 이 설정 관리 페이지는 접근할 수 없습니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. ‘조작 허용’은 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
 <p class="muted" id="bDetail"></p></section>
-<section aria-labelledby="h-ops"><h2 id="h-ops">최근 작업</h2><div id="ops"></div></section>
+<section aria-labelledby="h-ops"><h2 id="h-ops">최근 작업 기록</h2><p class="muted">ChatGPT가 요청한 변경 작업과 처리 결과입니다. ‘변경 여부 확인 필요’가 표시되면 실제 파일이나 페이지를 확인한 뒤 다시 요청하세요.</p><div id="ops"></div></section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -52,39 +58,54 @@ async function api(path, method = "GET", body) {
   return j;
 }
 function say(t, bad) { $("msg").textContent = t; $("msg").style.color = bad ? "var(--danger)" : "var(--good-ink)"; }
-function renderThemeButton() { const dark = document.documentElement.dataset.theme === "dark"; $("theme").textContent = dark ? "화이트 모드" : "다크 모드"; $("theme").setAttribute("aria-pressed", String(dark)); }
+function renderThemeButton() { const dark = document.documentElement.dataset.theme === "dark"; $("theme").textContent = dark ? "밝은 화면" : "어두운 화면"; $("theme").setAttribute("aria-pressed", String(dark)); }
 renderThemeButton();
 const left = (iso) => { const s = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000)); return Math.floor(s / 60) + "분 " + (s % 60) + "초"; };
-const permLabel = { files: { off: "파일 끔", read: "파일 읽기", write: "파일 쓰기" }, commands: { off: "명령 끔", approve: "명령 승인 후", full: "명령 즉시" } };
+const permLabel = { files: { off: "사용 안 함", read: "내용 보기만", write: "읽기·변경 허용" }, commands: { off: "실행 안 함", approve: "내 확인 후 실행", full: "확인 없이 실행" } };
+const browserLabel = { off: "사용 안 함", observe: "내용 보기만", control: "조작 허용", full: "전송까지 바로 실행" };
+const browserState = { not_started: "첫 사용을 기다리는 중", ready: "사용 준비됨", degraded: "연결 확인 필요", blocked: "사용할 수 없음" };
+const statusLabel = { running: "실행 중", queued: "차례를 기다리는 중", unknown: "결과 확인 필요", succeeded: "완료", failed: "실패", cancelled: "취소", awaiting_approval: "내 확인을 기다리는 중" };
+const effectLabel = { none: "변경 없음", applied: "변경됨", partial: "일부 변경됨", unknown: "변경 여부 확인 필요" };
+const toolLabel = { file_create: "파일 만들기", file_write: "파일 만들기", file_patch: "파일 수정", file_write_bytes: "파일 저장", file_mkdir: "폴더 만들기", file_copy: "파일 복사", file_move: "파일 이동", file_delete: "파일 삭제", file_restore: "파일 복원", file_apply: "여러 파일 작업", command: "명령 실행", command_start: "명령 실행", command_input: "명령에 입력 전달", browser_act: "브라우저 조작", browser_act_batch: "브라우저 여러 단계 조작", browser_upload: "사이트에 파일 올리기", browser_download: "사이트에서 파일 받기" };
+const projectName = (s, id) => s.projects.find((p) => p.id === id)?.name || id || "-";
 const kindLabel = { command: "명령 실행", browser_submit: "브라우저 전송", browser_batch: "브라우저 여러 단계 조작", browser_upload: "파일 업로드", file_delete_permanent: "파일 영구 삭제" };
-const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>Full 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>Full 해제</button>" : p.permissions.commands === "full" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 프로젝트의 명령을 승인 없이 실행합니다. 끝나면 승인 후 실행으로 돌아갑니다.'>1시간 Full</button>";
-let busy = false;
+const approvalSummary = (a) => { const d = a.display; if (a.kind === "command") return "실행할 명령: " + (Array.isArray(d.command) ? d.command.join(" ") : d.command) + " / 작업 위치: " + (d.cwd || "."); if (a.kind === "file_delete_permanent") return "영구 삭제할 파일·폴더: " + (d.delete || []).map((x) => x.path).join(", ") + " (복구할 수 없습니다)"; return "대상: " + (d.page || d.path || "아래 세부 내용 확인"); };
+const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>확인 생략 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>다시 내 확인 받기</button>" : p.permissions.commands === "full" || p.permissions.commands === "off" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 폴더에 요청한 명령을 내 확인 없이 실행합니다. 끝나면 다시 내 확인을 받습니다.'>1시간 확인 생략</button>";
+let busy = false, startupDirty = false;
 async function refresh() {
   if (busy) return;
   const y = window.scrollY;
   let s; try { s = await api("state"); } catch (e) { say("상태를 불러오지 못했습니다: " + e.message, true); return; }
+  if (busy) return;
+  $("startupEnabled").disabled = !s.startup.supported;
+  $("startupSave").disabled = !s.startup.supported;
+  if (!startupDirty) $("startupEnabled").checked = s.startup.enabled;
+  $("startupState").textContent = s.startup.supported ? (s.startup.enabled ? "자동 실행 켜짐" : "자동 실행 꺼짐") : "설치 후 사용 가능";
+  $("startupState").className = "pill " + (s.startup.enabled ? "ok" : "warn");
+  if (s.startup.message) $("startupHelp").textContent = s.startup.message;
   const c = s.status.connection;
-  $("conn").textContent = "연결 방식: " + (c.mode === "stdio" ? "Secure Tunnel" : c.mode); $("conn").className = "pill";
-  $("toolAccess").textContent = s.connectionEnabled ? "도구 접근 켜짐" : "도구 접근 꺼짐";
+  $("conn").textContent = "연결 방식: " + (c.mode === "stdio" ? "OpenAI 보안 연결" : "웹 주소로 연결"); $("conn").className = "pill";
+  $("toolAccess").textContent = s.connectionEnabled ? "ChatGPT 작업 허용 중" : "ChatGPT 작업 차단 중";
   $("toolAccess").className = "pill " + (s.connectionEnabled ? "ok" : "bad");
-  $("connection").textContent = s.connectionEnabled ? "GPT 도구 연결 끄기" : "GPT 도구 연결 켜기";
+  $("connection").textContent = s.connectionEnabled ? "ChatGPT 작업 차단" : "ChatGPT 작업 허용";
   $("connection").className = s.connectionEnabled ? "danger" : "primary";
   $("connection").dataset.enabled = String(s.connectionEnabled);
   $("connection").disabled = false;
   $("revoke").disabled = c.mode === "stdio";
-  $("revoke").title = c.mode === "stdio" ? "Secure Tunnel은 위의 GPT 도구 연결 버튼으로 차단하세요." : "발급된 OAuth 토큰을 폐기합니다.";
-  $("url").innerHTML = c.publicUrl ? "ChatGPT 커넥터 주소: <code>" + esc(c.publicUrl + "/mcp") + "</code>" : "";
-  const b = s.status.browser; $("browser").textContent = "브라우저: " + b.state + " / " + b.access; $("browser").className = "pill " + (b.state === "ready" ? "ok" : b.state === "blocked" ? "bad" : "warn");
-  $("stop").textContent = s.status.emergencyStop ? "신규 변경 다시 허용" : "모든 신규 변경 중지";
+  $("revoke").title = c.mode === "stdio" ? "OpenAI 보안 연결은 위의 ChatGPT 작업 차단 버튼을 사용하세요." : "로그인 방식으로 연결한 앱은 다시 로그인해야 합니다.";
+  $("connectionHelp").firstChild.textContent = c.mode === "stdio" ? "현재는 설치할 때 설정한 OpenAI 보안 연결을 사용합니다. 여기서 확인 코드를 승인할 필요가 없습니다. ChatGPT에서 앱을 선택한 뒤 작업을 요청하세요. " : "내가 ChatGPT에서 요청한 연결인지 확인하고, 두 화면의 확인 코드가 같을 때만 허용하세요. ";
+  $("url").innerHTML = c.publicUrl ? "ChatGPT에 등록할 주소: <code>" + esc(c.publicUrl + "/mcp") + "</code>" : "";
+  const b = s.status.browser; $("browser").textContent = "브라우저: " + (browserState[b.state] || "상태 확인 필요") + " / " + (browserLabel[b.access] || "권한 확인 필요"); $("browser").className = "pill " + (b.state === "ready" ? "ok" : b.state === "blocked" ? "bad" : "warn");
+  $("stop").textContent = s.status.emergencyStop ? "새 작업 다시 허용" : "새 작업 잠시 멈추기";
   const pend = s.oauth.filter((p) => p.status === "pending");
   $("oauth").innerHTML = pend.length ? "<table><tr><th>코드</th><th>요청 앱</th><th>돌아갈 주소</th><th>남은 시간</th><th></th></tr>" + pend.map((p) => "<tr><td class='code'>" + esc(p.userCode) + "</td><td>" + esc(p.clientName) + "</td><td class='mono'>" + esc(new URL(p.redirectUri).host) + "</td><td>" + left(new Date(p.expiresAt).toISOString()) + "</td><td class='row'><button class='primary' data-oauth='" + p.id + "' data-d='approve'>연결 승인</button><button class='danger' data-oauth='" + p.id + "' data-d='deny'>거부</button></td></tr>").join("") + "</table>" : "<p class='empty'>대기 중인 연결 요청이 없습니다.</p>";
-  $("clients").textContent = "등록된 클라이언트 " + s.connections.length + "개, 유효 토큰 " + s.connections.reduce((a, x) => a + x.activeTokens, 0) + "개";
+  $("clients").textContent = c.mode === "stdio" ? "설치할 때 등록한 연결을 사용 중입니다." : "로그인 방식으로 등록된 앱 " + s.connections.length + "개, 사용 가능한 로그인 연결 " + s.connections.reduce((a, x) => a + x.activeTokens, 0) + "개";
   const ap = s.approvals.filter((a) => a.status === "pending");
-  $("approvals").innerHTML = ap.length ? "<table><tr><th>종류</th><th>내용</th><th>프로젝트</th><th>남은 시간</th><th></th></tr>" + ap.map((a) => "<tr><td>" + esc(kindLabel[a.kind] || a.kind) + "</td><td class='mono'>" + esc(JSON.stringify(a.display)) + "</td><td>" + esc(a.projectId || "-") + "</td><td>" + left(a.expiresAt) + "</td><td class='row'><button class='primary' data-appr='" + a.id + "' data-d='approved'>승인</button><button class='danger' data-appr='" + a.id + "' data-d='denied'>거부</button></td></tr>").join("") + "</table>" : "<p class='empty'>승인 대기 항목이 없습니다.</p>";
-  $("projects").innerHTML = s.projects.length ? "<table><tr><th>이름 / ID</th><th>경로</th><th>파일</th><th>명령</th><th>민감파일</th><th></th></tr>" + s.projects.map((p) => "<tr><td>" + esc(p.name) + "<br><code>" + esc(p.id) + "</code></td><td class='mono'>" + esc(p.root) + "</td><td><select aria-label='파일 권한' data-proj='" + p.id + "' data-k='files'>" + ["off", "read", "write"].map((v) => "<option value='" + v + "'" + (p.permissions.files === v ? " selected" : "") + ">" + permLabel.files[v] + "</option>").join("") + "</select></td><td><select aria-label='명령 권한' data-proj='" + p.id + "' data-k='commands'>" + ["off", "approve", "full"].map((v) => "<option value='" + v + "'" + (p.permissions.commands === v ? " selected" : "") + ">" + permLabel.commands[v] + "</option>").join("") + "</select>" + fullCell(p) + "</td><td><select aria-label='민감 파일 허용' data-proj='" + p.id + "' data-k='allowSensitiveFiles'><option value='false'" + (!p.permissions.allowSensitiveFiles ? " selected" : "") + ">차단</option><option value='true'" + (p.permissions.allowSensitiveFiles ? " selected" : "") + ">허용</option></select></td><td><button class='danger' data-del='" + p.id + "'>목록에서 제거</button></td></tr>").join("") + "</table>" : "<p class='empty'>등록된 프로젝트가 없습니다.</p>";
+  $("approvals").innerHTML = ap.length ? "<table><tr><th>작업</th><th>내용</th><th>작업 폴더</th><th>남은 시간</th><th></th></tr>" + ap.map((a) => "<tr><td>" + esc(kindLabel[a.kind] || "작업 확인") + "</td><td>" + esc(approvalSummary(a)) + "<details><summary>실행할 내용 자세히 보기</summary><code>" + esc(JSON.stringify(a.display)) + "</code></details></td><td>" + esc(projectName(s, a.projectId)) + "</td><td>" + left(a.expiresAt) + "</td><td class='row'><button class='primary' data-appr='" + a.id + "' data-d='approved'>허용</button><button class='danger' data-appr='" + a.id + "' data-d='denied'>거절</button></td></tr>").join("") + "</table>" : "<p class='empty'>내 확인을 기다리는 작업이 없습니다.</p>";
+  $("projects").innerHTML = s.projects.length ? "<table><tr><th>폴더 이름</th><th>폴더 위치</th><th>파일 사용</th><th>명령 실행</th><th>비밀번호·키 파일</th><th></th></tr>" + s.projects.map((p) => "<tr><td>" + esc(p.name) + "<br><code>" + esc(p.id) + "</code></td><td class='mono'>" + esc(p.root) + "</td><td><select aria-label='파일 사용 범위' data-proj='" + p.id + "' data-k='files'>" + ["off", "read", "write"].map((v) => "<option value='" + v + "'" + (p.permissions.files === v ? " selected" : "") + ">" + permLabel.files[v] + "</option>").join("") + "</select></td><td><select aria-label='명령 실행 범위' data-proj='" + p.id + "' data-k='commands'>" + ["off", "approve", "full"].map((v) => "<option value='" + v + "'" + (p.permissions.commands === v ? " selected" : "") + ">" + permLabel.commands[v] + "</option>").join("") + "</select>" + fullCell(p) + "</td><td><select aria-label='비밀번호·키 파일 사용' data-proj='" + p.id + "' data-k='allowSensitiveFiles'><option value='false'" + (!p.permissions.allowSensitiveFiles ? " selected" : "") + ">차단</option><option value='true'" + (p.permissions.allowSensitiveFiles ? " selected" : "") + ">허용</option></select></td><td><button class='danger' data-del='" + p.id + "'>등록 해제</button></td></tr>").join("") + "</table>" : "<p class='empty'>등록된 작업 폴더가 없습니다.</p>";
   if (document.activeElement?.closest("#brForm") == null) { $("bAccess").value = s.browserConfig.access; $("bOrigins").value = s.browserConfig.allowedOrigins.join(","); $("bPorts").value = s.browserConfig.allowedLoopbackPorts.join(","); }
-  $("bDetail").textContent = b.detail + (b.serverVersion ? " · Aside MCP " + b.serverVersion : "") + " · repl 호출 " + (s.status.asideToolCalls.repl || 0) + "회 · Aside 에이전트(exec) 호출 " + s.status.asideAgentCalls + "회";
-  $("ops").innerHTML = s.operations.length ? "<table><tr><th>시각</th><th>도구</th><th>프로젝트</th><th>상태</th><th>효과</th></tr>" + s.operations.map((o) => "<tr><td>" + esc(new Date(o.createdAt).toLocaleString()) + "</td><td>" + esc(o.tool) + "</td><td>" + esc(o.projectId || "-") + "</td><td>" + esc(o.status) + (o.error ? " <span class='muted'>" + esc(o.error.code) + "</span>" : "") + "</td><td>" + esc(o.effect) + "</td></tr>").join("") + "</table>" : "<p class='empty'>아직 작업이 없습니다.</p>";
+  $("bDetail").textContent = b.state === "ready" ? "Aside 브라우저가 준비되어 있습니다. 위에서 허용한 범위 안에서 사용할 수 있습니다." : b.state === "not_started" ? "첫 브라우저 작업을 요청하면 Aside와 연결합니다. 아직 사용하지 않았다면 이 표시는 정상입니다." : "Aside 브라우저를 사용할 수 있는지 확인이 필요합니다. Aside가 설치되어 있는지, 개발자 설정이 켜져 있는지 확인하세요.";
+  $("ops").innerHTML = s.operations.length ? "<table><tr><th>시간</th><th>작업</th><th>작업 폴더</th><th>처리 결과</th><th>실제 변경</th></tr>" + s.operations.map((o) => "<tr><td>" + esc(new Date(o.createdAt).toLocaleString()) + "</td><td title='" + esc(o.tool) + "'>" + esc(toolLabel[o.tool] || "기타 작업") + "</td><td>" + esc(projectName(s, o.projectId)) + "</td><td>" + esc(statusLabel[o.status] || "결과 확인 필요") + (o.error ? " <span class='muted'>문제 코드: " + esc(o.error.code) + "</span>" : "") + "</td><td>" + esc(effectLabel[o.effect] || "변경 여부 확인 필요") + "</td></tr>").join("") + "</table>" : "<p class='empty'>아직 기록된 작업이 없습니다.</p>";
   window.scrollTo(0, y);
 }
 document.addEventListener("click", async (e) => {
@@ -97,11 +118,11 @@ document.addEventListener("click", async (e) => {
     if (t.dataset.oauth) { await api("oauth/" + t.dataset.oauth, "POST", { decision: t.dataset.d }); say(t.dataset.d === "approve" ? "연결을 승인했습니다." : "연결을 거부했습니다."); }
     else if (t.dataset.appr) { await api("approvals/" + t.dataset.appr, "POST", { decision: t.dataset.d }); say(t.dataset.d === "approved" ? "승인했습니다. 작업이 시작됩니다." : "거부했습니다."); }
     else if (t.dataset.del) { if (confirm("목록에서만 제거합니다. 폴더와 파일은 그대로 남습니다.")) { await api("projects/" + t.dataset.del, "DELETE"); say("프로젝트를 목록에서 제거했습니다."); } }
-    else if (t.dataset.full) { await api("projects/" + t.dataset.full, "PATCH", { fullMinutes: Number(t.dataset.min) }); say(t.dataset.min === "0" ? "시간제 Full을 해제했습니다. 명령은 승인 후 실행됩니다." : "60분 동안 이 프로젝트의 명령을 승인 없이 실행합니다."); }
-    else if (t.id === "connection") { const r = await api("connection", "POST", { enabled: t.dataset.enabled !== "true" }); say(r.connectionEnabled ? "GPT 도구 접근을 켰습니다." : "GPT 도구 접근을 껐습니다. 승인 대기 " + r.cancelledApprovals + "개를 취소했습니다."); }
-    else if (t.id === "stop") { const r = await api("emergency", "POST", {}); say(r.emergencyStop ? "모든 신규 변경을 중지했습니다." : "신규 변경을 다시 허용했습니다."); }
+    else if (t.dataset.full) { await api("projects/" + t.dataset.full, "PATCH", { fullMinutes: Number(t.dataset.min) }); say(t.dataset.min === "0" ? "명령 실행 전에 다시 내 확인을 받도록 바꿨습니다." : "60분 동안 이 폴더에 요청한 명령은 확인 없이 실행합니다."); }
+    else if (t.id === "connection") { const r = await api("connection", "POST", { enabled: t.dataset.enabled !== "true" }); say(r.connectionEnabled ? "ChatGPT의 PC 작업을 허용했습니다." : "ChatGPT의 새 작업 요청을 차단했습니다. 확인을 기다리던 작업 " + r.cancelledApprovals + "개를 취소했습니다."); }
+    else if (t.id === "stop") { const r = await api("emergency", "POST", {}); say(r.emergencyStop ? "새 변경 작업을 잠시 멈췄습니다." : "새 변경 작업을 다시 허용했습니다."); }
     else if (t.id === "cancelJobs") { const r = await api("cancel-jobs", "POST", {}); say("실행 중이던 명령 " + r.cancelled + "개를 취소했습니다."); }
-    else if (t.id === "revoke") { if (confirm("OAuth 연결 토큰을 폐기합니다. OAuth 방식으로 연결한 ChatGPT 앱은 다시 인증해야 합니다.")) { const r = await api("revoke-all", "POST", {}); say("토큰 " + r.revoked + "개를 폐기했습니다."); } }
+    else if (t.id === "revoke") { if (confirm("로그인 방식으로 연결한 앱의 연결을 해제합니다. 다시 사용하려면 ChatGPT에서 로그인해야 합니다. 해제할까요?")) { const r = await api("revoke-all", "POST", {}); say("로그인 연결 " + r.revoked + "개를 해제했습니다."); } }
   } catch (err) { say(err.message, true); } finally { busy = false; t.disabled = false; refresh(); }
 });
 document.addEventListener("change", async (e) => {
@@ -110,7 +131,9 @@ document.addEventListener("change", async (e) => {
   try { await api("projects/" + s.dataset.proj, "PATCH", { [s.dataset.k]: v }); say("권한을 저장했습니다."); } catch (err) { say(err.message, true); }
   refresh();
 });
-$("addForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("projects", "POST", { root: $("root").value, name: $("pname").value, preset: $("preset").value }); $("root").value = ""; $("pname").value = ""; say("프로젝트를 추가했습니다."); } catch (err) { say(err.message, true); } refresh(); });
+$("startupEnabled").addEventListener("change", () => { startupDirty = true; $("startupState").textContent = "저장을 눌러 적용하세요"; });
+$("startupForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("startupSave").disabled = $("startupEnabled").disabled = true; try { const r = await api("startup", "POST", { enabled: $("startupEnabled").checked }); startupDirty = false; say(r.enabled ? "Windows에 로그인할 때 자동으로 실행하도록 저장했습니다." : "Windows 자동 실행을 껐습니다. 지금 실행 중인 프로그램은 계속 켜져 있습니다."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
+$("addForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("projects", "POST", { root: $("root").value, name: $("pname").value, preset: $("preset").value }); $("root").value = ""; $("pname").value = ""; say("작업 폴더를 등록했습니다."); } catch (err) { say(err.message, true); } refresh(); });
 $("brForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("browser", "POST", { access: $("bAccess").value, allowedOrigins: $("bOrigins").value.split(",").map((x) => x.trim()).filter(Boolean), allowedLoopbackPorts: $("bPorts").value.split(",").map((x) => Number(x.trim())).filter((n) => n > 0) }); say("브라우저 설정을 저장했습니다."); } catch (err) { say(err.message, true); } refresh(); });
 refresh(); setInterval(refresh, 3000);
 </script></body></html>`;

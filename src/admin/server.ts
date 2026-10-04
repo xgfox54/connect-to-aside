@@ -10,6 +10,7 @@ import { BridgeError, errorInfo, safeEqual } from "../core/util.js";
 import type { LocalApprovalOAuth } from "../security/oauth.js";
 import { ADMIN_PAGE } from "./page.js";
 import { ICON_PNG } from "./icon.js";
+import { WindowsStartup } from "./startup.js";
 
 export function adminToken(): string {
   const file = dataPath("admin-token");
@@ -24,6 +25,7 @@ export class AdminServer {
   private readonly nonces = new Map<string, number>();
   private server: Server | null = null;
   private readonly token = adminToken();
+  private readonly startup = new WindowsStartup();
 
   constructor(
     private readonly core: Core,
@@ -96,8 +98,9 @@ export class AdminServer {
     };
     api.get(
       "/state",
-      wrap(() => ({
+      wrap(async () => ({
         status: this.core.status(),
+        startup: await this.startup.status(),
         connectionEnabled: this.core.config.get().connectionEnabled,
         projects: this.core.config.get().projects.map((p) => effectiveProject(p)),
         browserConfig: this.core.config.get().browser,
@@ -107,6 +110,10 @@ export class AdminServer {
         operations: this.core.receipts.recent(40).map((r) => ({ operationId: r.operationId, tool: r.tool, projectId: r.projectId, status: r.status, effect: r.effect, error: r.error, createdAt: r.createdAt })),
       })),
     );
+    api.post("/startup", wrap((req) => {
+      const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+      return this.startup.set(enabled);
+    }));
     api.post("/oauth/:id", wrap((req) => this.oauth.decide(String(req.params.id), req.body?.decision === "approve")));
     api.post(
       "/approvals/:id",

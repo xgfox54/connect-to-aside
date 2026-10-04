@@ -34,6 +34,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "바탕화면에 'Connect to Aside' 바로가기 만들기"
+Name: "startup"; Description: "Windows 시작 시 자동 실행 (로그인하면 연결을 켜고 창은 트레이에 숨김)"; Flags: unchecked
 
 [InstallDelete]
 ; earlier versions used lower-case shortcut names; remove them so the new names show with the right case
@@ -43,6 +44,7 @@ Type: dirifempty; Name: "{autoprograms}\connect to aside"
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#StageDir}\secure-tunnel\stop-running.ps1"; Flags: dontcopy
+Source: "{#StageDir}\secure-tunnel\startup-settings.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\Connect to Aside\Connect to Aside 시작 (Secure Tunnel)"; Filename: "{app}\ConnectToAside.exe"; WorkingDir: "{app}"
@@ -81,6 +83,7 @@ var
   ExistingTunnelId: String;
   AppWasRunning, TunnelRan, TunnelOk, ProjectRan, ProjectOk: Boolean;
   TunnelLog, ProjectMsg: String;
+  StartupTaskLoaded: Boolean;
 
 function SetEnvironmentVariable(lpName: String; lpValue: String): BOOL;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
@@ -559,25 +562,65 @@ begin
   Log('project add exit code ' + IntToStr(Code));
 end;
 
+function SkipPostInstallStart: Boolean;
+var
+  I: Integer;
+  S: String;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    S := Uppercase(ParamStr(I));
+    if (S = '/NOSTART') or (Pos('/NOSTART=', S) = 1) then
+      Result := True;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
+  StartupMode: String;
 begin
   if CurStep = ssPostInstall then
   begin
+    { A silent upgrade preserves the live choice unless /AUTOSTART is explicit. }
+    StartupMode := ExpandConstant('{param:AUTOSTART|}');
+    if not WizardSilent then
+    begin
+      if WizardIsTaskSelected('startup') then StartupMode := 'enable'
+      else StartupMode := 'disable';
+    end;
+    if (StartupMode = 'enable') or (StartupMode = 'disable') then
+      if not Exec(PowerShellExe, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\secure-tunnel\startup-settings.ps1') + '" -Mode ' + StartupMode,
+        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+        MsgBox('Windows 자동 실행 설정을 저장하지 못했습니다. 설치 후 프로그램 창에서 다시 선택하세요.', mbError, MB_OK);
     if NewRadio.Checked and (TunnelEdit.Text <> '') then
       RunTunnelSetup;
     if not ProjectSkip.Checked then
       RegisterProject;
   end
-  else if (CurStep = ssDone) and WizardSilent and AppWasRunning and (ExpandConstant('{param:NOSTART|}') = '') then
+  else if (CurStep = ssDone) and WizardSilent and AppWasRunning and not SkipPostInstallStart then
     Exec(ExpandConstant('{app}\ConnectToAside.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 var
   Text: String;
+  Output: TExecOutput;
+  Code: Integer;
 begin
+  if (CurPageID = wpSelectTasks) and not StartupTaskLoaded then
+  begin
+    StartupTaskLoaded := True;
+    ExtractTemporaryFile('startup-settings.ps1');
+    { Only change this checkbox; keep the user's desktop shortcut choice. }
+    WizardForm.TasksList.Checked[1] := False;
+    if FileExists(ExpandConstant('{app}\ConnectToAside.exe')) then
+      if ExecAndCaptureOutput(PowerShellExe, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\startup-settings.ps1') + '" -Mode status -AppDir "' + ExpandConstant('{app}') + '"',
+        '', SW_HIDE, ewWaitUntilTerminated, Code, Output) and (Code = 0) then
+        if GetArrayLength(Output.StdOut) > 0 then
+          WizardForm.TasksList.Checked[1] := Pos('"enabled":true', Output.StdOut[0]) > 0;
+  end;
   if CurPageID <> DonePage.ID then
     Exit;
   if TunnelRan and TunnelOk then
@@ -595,5 +638,14 @@ begin
   ResultLabel.Caption := Text;
   ResultMemo.Text := TunnelLog + ProjectMsg;
   ResultMemo.Visible := (TunnelLog + ProjectMsg) <> '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    RegDeleteValue(HKCU64, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ConnectToAside');
+    RegDeleteValue(HKCU64, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'ConnectToAside');
+  end;
 end;
 

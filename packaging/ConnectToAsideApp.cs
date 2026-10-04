@@ -11,20 +11,21 @@ using System.Windows.Forms;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        bool startHidden = Array.Exists(args, delegate(string arg) { return arg == "--startup"; });
         bool firstInstance;
         using (var mutex = new Mutex(true, "Local\\ConnectToAsideApp", out firstInstance))
         using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\ConnectToAsideAppShow"))
         {
             if (!firstInstance)
             {
-                showSignal.Set();
+                if (!startHidden) showSignal.Set();
                 return;
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            var window = new ConnectionWindow();
+            var window = new ConnectionWindow(startHidden);
             var registration = ThreadPool.RegisterWaitForSingleObject(showSignal, delegate
             {
                 if (window.IsHandleCreated && !window.IsDisposed) window.BeginInvoke(new Action(window.RestoreWindow));
@@ -49,17 +50,24 @@ internal sealed class ConnectionWindow : Form
     private readonly ToolStripMenuItem trayStatus = new ToolStripMenuItem();
     private readonly ToolStripMenuItem trayConnect = new ToolStripMenuItem("연결 켜기");
     private readonly ToolStripMenuItem trayDisconnect = new ToolStripMenuItem("연결 끄기");
+    private readonly CheckBox startup = new CheckBox();
+    private readonly ToolStripMenuItem trayStartup = new ToolStripMenuItem("Windows 시작 시 자동 실행");
+    private bool startHidden;
+    private bool updatingStartup;
+    private bool startupSaving;
+    private int startupRevision;
     private Process tunnel;
     private string lastError = "";
     private bool checking;
     private bool closing;
     private bool exiting;
 
-    internal ConnectionWindow()
+    internal ConnectionWindow(bool startHidden = false)
     {
+        this.startHidden = startHidden;
         Text = "Connect to Aside";
-        ClientSize = new Size(510, 245);
-        MinimumSize = new Size(510, 285);
+        ClientSize = new Size(510, 315);
+        MinimumSize = new Size(510, 355);
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Malgun Gothic", 10F);
@@ -84,7 +92,12 @@ internal sealed class ConnectionWindow : Form
         admin.Text = "관리 페이지 열기";
         admin.SetBounds(306, 170, 178, 40);
         admin.Click += async delegate { await OpenAdmin(); };
-        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin });
+        startup.Text = "Windows 시작 시 자동 실행";
+        startup.SetBounds(24, 228, 450, 28);
+        startup.Enabled = false;
+        startup.CheckedChanged += async delegate { if (!updatingStartup) await SaveStartup(startup.Checked); };
+        var startupHelp = new Label { Text = "Windows에 로그인하면 연결을 켭니다.\n창은 오른쪽 아래 아이콘으로 숨겨집니다.", Location = new Point(24, 265), Size = new Size(460, 44), ForeColor = detail.ForeColor };
+        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin, startup, startupHelp });
 
         tray.Icon = AppIcon(SystemInformation.SmallIconSize);
         tray.Text = "Connect to Aside";
@@ -100,6 +113,9 @@ internal sealed class ConnectionWindow : Form
         menu.Items.Add(trayConnect);
         menu.Items.Add(trayDisconnect);
         menu.Items.Add("관리 페이지 열기", null, async delegate { await OpenAdmin(); });
+        trayStartup.Enabled = false;
+        trayStartup.Click += async delegate { await SaveStartup(!trayStartup.Checked); };
+        menu.Items.Add(trayStartup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("완전히 종료", null, delegate { exiting = true; Close(); });
         tray.ContextMenuStrip = menu;
@@ -122,6 +138,43 @@ internal sealed class ConnectionWindow : Form
             tray.Visible = false;
             tray.Dispose();
         };
+    }
+
+    protected override void SetVisibleCore(bool value)
+    {
+        if (startHidden && value)
+        {
+            startHidden = false;
+            ShowInTaskbar = false;
+            if (!IsHandleCreated) CreateHandle();
+            BeginInvoke(new Action(delegate { timer.Start(); StartTunnel(); }));
+            base.SetVisibleCore(false);
+            return;
+        }
+        base.SetVisibleCore(value);
+    }
+
+    private void ShowStartup(bool enabled)
+    {
+        updatingStartup = true;
+        startup.Checked = enabled;
+        trayStartup.Checked = enabled;
+        updatingStartup = false;
+    }
+
+    private async Task SaveStartup(bool enabled)
+    {
+        if (startupSaving) return;
+        startupSaving = true;
+        startupRevision++;
+        startup.Enabled = trayStartup.Enabled = false;
+        try { ShowStartup((await Task.Run(() => StartupSettings.Run(enabled ? "enable" : "disable"))).enabled); }
+        catch (Exception e)
+        {
+            ShowStartup(!enabled);
+            MessageBox.Show(e.Message, "Connect to Aside");
+        }
+        finally { startupSaving = false; startup.Enabled = trayStartup.Enabled = true; }
     }
 
     private void HideToTray()
@@ -199,7 +252,17 @@ internal sealed class ConnectionWindow : Form
     {
         if (checking || closing) return;
         checking = true;
-        try { ShowStatus(await Task.Run(() => Ready())); }
+        try
+        {
+            ShowStatus(await Task.Run(() => Ready()));
+            if (!startupSaving)
+            {
+                var revision = startupRevision;
+                var setting = await Task.Run(() => StartupSettings.Run("status"));
+                if (!closing && !startupSaving && revision == startupRevision) { ShowStartup(setting.enabled); startup.Text = "Windows 시작 시 자동 실행"; startup.Enabled = trayStartup.Enabled = setting.supported; }
+            }
+        }
+        catch (Exception e) { startup.Enabled = trayStartup.Enabled = false; startup.Text = "자동 실행 설정 확인 실패"; startup.AccessibleDescription = e.Message; }
         finally { checking = false; }
     }
 

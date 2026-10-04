@@ -41,6 +41,22 @@ const setConnection = (enabled: boolean) => fetch(`http://127.0.0.1:${admin.port
 });
 
 describe('local connection switch', () => {
+  it('requires local authentication to change Windows startup registration', async () => {
+    // Given no local admin credentials.
+    // When a caller tries to enable Windows startup.
+    const response = await fetch(`http://127.0.0.1:${admin.port}/api/startup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+    // Then the registration cannot be changed.
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects non-boolean startup choices before calling Windows', async () => {
+    // Given an authenticated admin with an invalid choice.
+    // When a string is submitted instead of a boolean.
+    const response = await fetch(`http://127.0.0.1:${admin.port}/api/startup`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CTA-Admin': adminToken() }, body: JSON.stringify({ enabled: 'false' }) });
+    // Then the boundary rejects it rather than enabling startup accidentally.
+    expect(response.status).toBe(400);
+  });
+
   it('blocks every registered tool when switched off', async () => {
     // Given an established MCP connection and a locally disabled bridge.
     const disabled = await setConnection(false);

@@ -35,6 +35,8 @@ One document scroll owner. Main maximum width 1100px; page inset 24px, vertical 
 - Form field: labelled input/select, 5px 8px padding, radius 6px. Focus visible.
 - Feedback: #msg role=status with aria-live=polite, reserves 1.5em.
 - Connection control reuses card, row, button and pill. Enabled means tools permitted; it must never claim that remote authentication or a ChatGPT call succeeded. Off blocks new calls and cancels pending approvals, but does not undo in-flight operations.
+- Startup setting reuses a labelled native checkbox and an explicit save button. Read Windows registration as the source of truth; keep an unsaved choice while polling. Explain that startup runs after Windows login, with the window hidden in the tray. No administrator privileges. Unsupported source-only launches show an explanation and disabled controls.
+- Use everyday Korean for permissions and status. Explain technical address formats with examples; keep protocol codes only in secondary troubleshooting details. Each control explains its actual effect without implying a successful remote connection.
 
 ## 6. Motion & Interaction
 No animation. Poll state every 3 seconds except while a local request is busy. Keep focused form values. Theme persists in localStorage. Connection switch uses an explicit boolean and is disabled while saving; completed request refreshes the authoritative state.

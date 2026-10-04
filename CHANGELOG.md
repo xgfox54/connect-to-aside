@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-10-04
+
+- Windows 로그인 시 자동 실행을 설치 화면, 프로그램 창·트레이 메뉴, 로컬 관리 페이지에서 선택할 수 있습니다. 자동 실행은 창을 숨기고 트레이에서 연결을 준비합니다.
+- 자동 실행 설정은 현재 Windows 사용자에게만 적용되며, 업데이트 시 유지하고 제거 시 정리합니다.
+- 로컬 관리 페이지의 권한·연결·승인·작업 기록 설명과 상태 표시를 쉬운 한국어로 바꿨습니다.
+
 ## 1.0.0 — 2026-10-03
 
 - First stable release. Same functionality as 0.1.0-beta.9: file full write with restore, host commands with stdin and long-running jobs, Aside browser control with batch steps, Secure MCP Tunnel connection, local approvals and admin page, Connect to Aside icon and guided installer.

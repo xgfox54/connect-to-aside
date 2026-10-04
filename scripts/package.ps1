@@ -37,9 +37,10 @@ try {
   $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
   if (-not (Test-Path $csc)) { throw "Windows .NET Framework C# compiler not found: $csc" }
   Copy-Item (Join-Path $root 'packaging\ConnectToAsideApp.cs') (Join-Path $stage 'source')
+  Copy-Item (Join-Path $root 'packaging\StartupSettings.cs') (Join-Path $stage 'source')
   $icon = Join-Path $root 'packaging\assets\connect-to-aside.ico'
   Copy-Item (Join-Path $root 'packaging\assets\*') (Join-Path $stage 'source')
-  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" "/resource:$icon,ConnectToAside.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll "/out:$(Join-Path $stage 'ConnectToAside.exe')" (Join-Path $stage 'source\ConnectToAsideApp.cs')
+  & $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" "/resource:$icon,ConnectToAside.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll "/out:$(Join-Path $stage 'ConnectToAside.exe')" (Join-Path $stage 'source\ConnectToAsideApp.cs') (Join-Path $stage 'source\StartupSettings.cs')
   if ($LASTEXITCODE -ne 0) { throw 'ConnectToAside.exe build failed' }
   Copy-Item (Join-Path $root 'packaging\*.cmd') $stage
   Copy-Item (Join-Path $root 'docs\*.md') (Join-Path $stage 'docs')
@@ -75,7 +76,8 @@ try {
   [IO.File]::WriteAllText((Join-Path $stageOutput 'BUILD.json'), ($buildInfo -join ''), [Text.UTF8Encoding]::new($false))
   $outputs += Join-Path $stageOutput 'BUILD.json'
   $sourceArchive = Join-Path $stageOutput "connect-to-aside-$version-source.tar.gz"
-  & tar -czf $sourceArchive -C $root src tests scripts packaging docs relay AGENTS.md DESIGN.md README.md SECURITY.md PRIVACY.md THIRD_PARTY_NOTICES.md CHANGELOG.md package.json package-lock.json tsconfig.json vitest.config.ts .gitignore
+  $tarExe = Join-Path $env:WINDIR 'System32\tar.exe'
+  & $tarExe -czf $sourceArchive -C $root src tests scripts packaging docs relay AGENTS.md DESIGN.md README.md SECURITY.md PRIVACY.md THIRD_PARTY_NOTICES.md CHANGELOG.md package.json package-lock.json tsconfig.json vitest.config.ts .gitignore
   if ($LASTEXITCODE -ne 0) { throw 'source archive failed' }
   $outputs += $sourceArchive
   $sums = $outputs | ForEach-Object { "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_).Hash.ToLower(), (Split-Path -Leaf $_) }

@@ -13,14 +13,14 @@
 
 ## 설치 순서 (설치 프로그램 화면 그대로)
 
-1. **설치 파일 실행** — `connect-to-aside-setup-1.0.0.exe`를 실행합니다. 관리자 권한은 필요 없습니다. 기본 위치는 `%LOCALAPPDATA%\Programs\connect to aside`입니다.
+1. **설치 파일 실행** — `connect-to-aside-setup-1.1.0.exe`를 실행합니다. 관리자 권한은 필요 없습니다. 기본 위치는 `%LOCALAPPDATA%\Programs\connect to aside`입니다.
 2. **ChatGPT 연결 준비** — 처음이면 **지금 설정하기**를 고릅니다. 이미 설정한 PC를 업데이트할 때는 **이미 설정된 연결을 그대로 사용**이 기본으로 선택됩니다. Platform 권한을 아직 받지 못했다면 **나중에 설정하기**를 고르고, 준비되면 시작 메뉴의 **Connect to Aside Secure Tunnel 설정**을 실행합니다.
 3. **1단계: ChatGPT 개발자 모드 켜기** — [ChatGPT](https://chatgpt.com/) → 왼쪽 아래 프로필 → **설정** → **보안 및 로그인(Security and login)** → **개발자 모드(Developer mode)** 켜기. 회사·기관 워크스페이스는 관리자가 허용해야 메뉴가 보일 수 있습니다. [공식 도움말](https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt)
 4. **2단계: 터널 만들기** — [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels)에서 **Create tunnel**을 누르고 이름을 정합니다. 연결 대상에 **ChatGPT를 쓰는 워크스페이스를 반드시 포함**합니다. 만들어진 `tunnel_`로 시작하는 39자 ID를 복사해 설치 화면의 **Tunnel ID** 칸에 붙여 넣습니다. 형식이 틀리면 설치 프로그램이 바로 알려 줍니다. 터널 하나에는 PC 한 대만 연결하세요. [Secure MCP Tunnel 공식 안내](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 5. **3단계: 실행용 API 키 발급** — [API keys](https://platform.openai.com/settings/organization/api-keys)에서 **Create new secret key**를 누르고, 권한은 **Restricted**로 골라 **Tunnels만 Read와 Use**를 켭니다. 키는 만든 직후 한 번만 보이니 바로 복사합니다. 관리자 키(`sk-admin-`)는 설치 프로그램이 받지 않습니다.
 6. **4단계: 키 입력과 보안 주의사항** — 키를 붙여 넣고 주의사항 확인란을 선택합니다. 입력한 키는 화면에 점으로 표시되고, 설치가 끝나면 Windows 암호화(DPAPI)로 `%USERPROFILE%\.connect-to-aside\tunnel-api-key.dpapi`에만 저장됩니다. 명령줄 인자나 로그에는 남지 않습니다.
 7. **5단계: 작업 폴더 등록** — ChatGPT가 다룰 프로젝트 폴더를 고릅니다. 기본값인 **명령은 실행 전에 관리창에서 승인**을 권장합니다. 나중에 관리창에서 바꾸거나 더 추가할 수 있습니다.
-8. **설치** — 이전 버전이 실행 중이면 잠시 종료한다고 묻습니다. 설치가 끝나면 tunnel-client를 공식 GitHub 릴리스에서 내려받아 체크섬을 확인하고, 키 저장, 프로필 생성, `doctor` 점검을 자동으로 진행합니다.
+8. **추가 설정과 설치** — **Windows 시작 시 자동 실행**은 원하는 경우 체크합니다. 처음 설치할 때는 꺼져 있습니다. 체크하면 Windows에 로그인할 때 프로그램이 트레이에서 자동으로 켜집니다. 업데이트할 때는 현재 선택을 보여 줍니다. 이전 버전이 실행 중이면 잠시 종료한다고 묻습니다. 설치가 끝나면 tunnel-client를 공식 GitHub 릴리스에서 내려받아 체크섬을 확인하고, 키 저장, 프로필 생성, `doctor` 점검을 자동으로 진행합니다.
 9. **마지막 단계: ChatGPT에 앱 연결** — 설정 결과가 표시됩니다. 실패하면 이유가 함께 나오니 확인한 뒤 시작 메뉴의 **Connect to Aside Secure Tunnel 설정**으로 다시 시도합니다. 성공했으면:
    1. [ChatGPT 앱(Plugins)](https://chatgpt.com/plugins) 화면에서 **+**를 누릅니다.
    2. 이름(예: Connect to Aside)을 넣고 연결 방식에서 **Tunnel**을 고른 뒤 방금 만든 터널을 선택합니다. 서버 URL은 넣지 않습니다.
@@ -37,12 +37,14 @@
 
 ## 자동 설치 (관리자용)
 
-`connect-to-aside-setup-1.0.0.exe /VERYSILENT /TUNNELID=tunnel_… /PROJECT="C:\work\my-project"`처럼 실행할 수 있습니다. 키는 명령줄에 넣지 말고 실행 전에 같은 프로세스 환경변수 `CTA_SETUP_API_KEY`로만 전달합니다. `/PRESET=full-access`는 명령 즉시 실행, `/NOSTART`는 설치 후 자동 시작 생략입니다.
+`connect-to-aside-setup-1.1.0.exe /VERYSILENT /TUNNELID=tunnel_… /PROJECT="C:\work\my-project"`처럼 실행할 수 있습니다. 키는 명령줄에 넣지 말고 실행 전에 같은 프로세스 환경변수 `CTA_SETUP_API_KEY`로만 전달합니다. `/PRESET=full-access`는 명령 즉시 실행, `/NOSTART`는 설치 직후 실행 생략입니다. `/AUTOSTART=enable` 또는 `/AUTOSTART=disable`은 Windows 로그인 시 자동 실행을 켜거나 끕니다. 생략하면 기존 선택을 유지합니다.
 
 로컬 실행 표시만으로 원격 인증 성공이 확인되지는 않습니다. ChatGPT에서 해당 앱의 `runtime_status` 호출이 성공하는지 확인하세요. 업데이트 뒤에는 ChatGPT의 앱 설정에서 도구 목록을 새로고침하고 새 대화를 여세요.
 
 
 ## 연결 제어
+
+- **Windows 시작 시 자동 실행:** 프로그램 창의 체크박스나 트레이 메뉴에서 바꿉니다. 관리 페이지에서는 **PC를 켤 때 자동 실행**의 체크박스를 선택한 뒤 **설정 저장**을 누릅니다. 세 곳 모두 같은 Windows 설정을 사용합니다. 다음 로그인부터 적용되며, 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다. 자동 실행도 설치할 때 저장한 연결 설정과 작업 권한을 사용합니다.
 
 - **EXE/트레이 연결 켜기·끄기:** 터널 프로세스를 시작·종료합니다.
 - **관리 페이지 GPT 도구 연결 켜기·끄기:** Secure Tunnel과 OAuth 모두 새 도구 호출을 허용·차단합니다. 끄면 승인 대기도 취소합니다. 관리 페이지와 터널 프로세스는 유지되며, 설정은 재시작 후에도 유지됩니다.
