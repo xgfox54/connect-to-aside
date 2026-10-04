@@ -42,8 +42,25 @@ export class AdminServer {
   private authed(req: Request): boolean {
     const header = req.get("x-cta-admin");
     if (header && safeEqual(header, this.token)) return true;
+    return this.hasSession(req) && req.get("x-cta-csrf") === "1";
+  }
+
+  private hasSession(req: Request): boolean {
     const cookie = /(?:^|;\s*)cta_admin=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
-    return !!cookie && this.sessions.has(cookie) && req.get("x-cta-csrf") === "1";
+    return !!cookie && this.sessions.has(cookie);
+  }
+
+  /** Typed addresses, bookmarks and reloads report "none"; a link or script on another site cannot open a session. */
+  private directNavigation(req: Request): boolean {
+    const site = req.get("sec-fetch-site");
+    return site === undefined || site === "none" || site === "same-origin";
+  }
+
+  private openSession(res: Response): void {
+    const sid = randomBytes(32).toString("base64url");
+    this.sessions.add(sid);
+    while (this.sessions.size > 50) this.sessions.delete(this.sessions.values().next().value as string);
+    res.setHeader("Set-Cookie", `cta_admin=${sid}; HttpOnly; SameSite=Strict; Path=/`);
   }
 
   start(): Promise<void> {
@@ -66,20 +83,16 @@ export class AdminServer {
       const n = String(req.query.n ?? "");
       const exp = this.nonces.get(n);
       this.nonces.delete(n);
-      if (!exp || exp < Date.now()) {
-        res.status(403).type("text/plain; charset=utf-8").send("이 관리창 링크는 만료되었습니다. 'connect-to-aside admin'으로 다시 여세요.");
-        return;
-      }
-      const sid = randomBytes(32).toString("base64url");
-      this.sessions.add(sid);
-      res.setHeader("Set-Cookie", `cta_admin=${sid}; HttpOnly; SameSite=Strict; Path=/`);
+      if (exp && exp >= Date.now()) this.openSession(res);
       res.redirect("/");
     });
     app.get("/", (req, res) => {
-      const cookie = /(?:^|;\s*)cta_admin=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
-      if (!cookie || !this.sessions.has(cookie)) {
-        res.status(401).type("text/plain; charset=utf-8").send("관리창은 PC에서 'connect-to-aside admin' 명령이나 바탕화면 바로가기로 여세요.");
-        return;
+      if (!this.hasSession(req)) {
+        if (!this.directNavigation(req)) {
+          res.status(403).type("text/plain; charset=utf-8").send(`보안을 위해 다른 사이트의 링크로는 관리 페이지를 열 수 없습니다. 브라우저 주소창에 http://127.0.0.1:${this.port} 을 직접 입력하세요.`);
+          return;
+        }
+        this.openSession(res);
       }
       res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'");
       res.type("html").send(ADMIN_PAGE);
@@ -216,6 +229,12 @@ export class AdminServer {
   }
 
   stop(): Promise<void> {
-    return new Promise((resolve) => (this.server ? this.server.close(() => resolve()) : resolve()));
+    const server = this.server;
+    if (!server) return Promise.resolve();
+    // An open admin tab keeps an idle keep-alive connection; close it so shutdown does not wait for the browser.
+    return new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    });
   }
 }

@@ -32,7 +32,7 @@ try {
 Write-Host 'Connect to Aside - Secure MCP Tunnel 연결 중'
 Write-Host '  이 창을 닫으면 ChatGPT 연결이 끊깁니다.'
 Write-Host '  터널 상태: http://127.0.0.1:47920/ui'
-Write-Host '  Connect to Aside 관리창: 시작 메뉴 "Connect to Aside 관리창" (첫 요청 뒤 사용 가능)'
+Write-Host '  Connect to Aside 관리창: 브라우저에서 http://127.0.0.1:47901'
 try {
   & $exe run --profile-file $profile
   exit $LASTEXITCODE

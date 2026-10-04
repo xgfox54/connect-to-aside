@@ -11,11 +11,13 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-1.1.0.exe` 실행
+1. `connect-to-aside-setup-1.1.1.exe` 실행
 2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
 3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
 4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
 5. 관리 페이지의 **GPT 도구 연결**로 새 호출을 켜고 끄기; 터널 종료는 트레이 **연결 끄기**
+
+관리 페이지는 Connect to Aside가 실행 중일 때 브라우저 주소창에 **http://127.0.0.1:47901** (또는 http://localhost:47901)을 입력해 열 수 있습니다. 즐겨찾기에 추가해 두면 편합니다. 프로그램 창이나 트레이 메뉴의 **관리 페이지 열기**도 그대로 사용할 수 있습니다.
 
 자세한 내용: [docs/QUICKSTART_WINDOWS.md](docs/QUICKSTART_WINDOWS.md)
 

@@ -53,6 +53,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 async function api(path, method = "GET", body) {
   const r = await fetch("/api/" + path, { method, headers: { "X-CTA-CSRF": "1", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) {
+    const last = Number(sessionStorage.getItem("cta_reauth") || 0);
+    if (Date.now() - last > 15000) { sessionStorage.setItem("cta_reauth", String(Date.now())); location.reload(); }
+    throw new Error("프로그램이 다시 시작되어 관리 페이지를 새로 엽니다. 계속 보이면 주소창에 http://127.0.0.1:" + location.port + " 을 다시 입력하세요.");
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.message || j.error || r.status);
   return j;

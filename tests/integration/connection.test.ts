@@ -1,4 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { request } from 'node:http';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Core } from '../../src/core/core.js';
@@ -41,6 +42,39 @@ const setConnection = (enabled: boolean) => fetch(`http://127.0.0.1:${admin.port
 });
 
 describe('local connection switch', () => {
+  it('opens the admin page from a typed address and authorizes its API calls', async () => {
+    // Given a browser that types the admin address without a launch link.
+    const page = await fetch(`http://127.0.0.1:${admin.port}/`, { headers: { 'Sec-Fetch-Site': 'none' } });
+    // When it uses the issued session for the page's own state request.
+    const cookie = (page.headers.get('set-cookie') ?? '').split(';')[0];
+    const state = await fetch(`http://127.0.0.1:${admin.port}/api/state`, { headers: { Cookie: cookie, 'X-CTA-CSRF': '1' } });
+    // Then the page loads and the session works.
+    expect(page.status).toBe(200);
+    expect(cookie).toMatch(/^cta_admin=/);
+    expect(state.status).toBe(200);
+  });
+
+  it('refuses to open an admin session from another site', async () => {
+    // Given a navigation started by a link on another site.
+    const page = await fetch(`http://127.0.0.1:${admin.port}/`, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    // Then no page or session is issued.
+    expect(page.status).toBe(403);
+    expect(page.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('rejects admin requests addressed to a non-local host name', async () => {
+    // Given a DNS-rebinding style request whose Host is not loopback.
+    const page = await new Promise<{ status: number; cookie: unknown }>((resolve, reject) => {
+      request({ host: '127.0.0.1', port: admin.port, path: '/', headers: { Host: 'attacker.example', 'Sec-Fetch-Site': 'none' } }, (res) => {
+        res.resume();
+        resolve({ status: res.statusCode ?? 0, cookie: res.headers['set-cookie'] });
+      }).on('error', reject).end();
+    });
+    // Then it is refused before any session is issued.
+    expect(page.status).toBe(421);
+    expect(page.cookie).toBeUndefined();
+  });
+
   it('requires local authentication to change Windows startup registration', async () => {
     // Given no local admin credentials.
     // When a caller tries to enable Windows startup.
