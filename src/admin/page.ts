@@ -17,7 +17,7 @@ table{width:100%;min-width:680px;border-collapse:collapse;font-size:14px}td,th{b
 button{font:inherit;white-space:nowrap;border-radius:7px;border:1px solid var(--blue);background:var(--field);color:var(--blue);padding:5px 12px;cursor:pointer}
 button.primary{background:var(--blue);color:var(--primary-ink)}button.danger{border-color:var(--danger);color:var(--danger)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
 input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}input::placeholder{color:var(--muted)}
-code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.muted{color:var(--muted);font-size:13px}.code{font:700 22px Consolas,monospace;letter-spacing:3px;color:var(--blue)}
+code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.muted{color:var(--muted);font-size:13px}.code{font:700 22px Consolas,monospace;letter-spacing:3px;color:var(--blue)}.nowrap{white-space:nowrap}
 button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-width:100%}#projects,#approvals,#ops,#oauth{overflow-x:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--muted)}#msg{min-height:1.5em}
 </style></head><body>
@@ -48,8 +48,14 @@ button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-wid
 <label>허용 범위 <select id="bAccess"><option value="off">사용 안 함</option><option value="observe">페이지 내용 보기만</option><option value="control">조작 허용 (전송·업로드 확인)</option><option value="full">전송·파일 올리기까지 바로 실행</option></select></label>
 <label>접속을 허용할 사이트 주소 <input id="bOrigins" size="30" placeholder="https://example.com" aria-describedby="siteHelp"></label><label>이 PC의 웹페이지 번호 <input id="bPorts" size="14" placeholder="3000,8080" aria-describedby="portHelp"></label><button class="primary">설정 저장</button></form>
 <p class="muted" id="siteHelp">사이트 주소는 https://example.com처럼 주소 앞부분만 넣으세요. /로 시작하는 뒷부분은 빼고, 여러 주소는 쉼표로 구분합니다. *를 넣으면 모든 외부 사이트를 허용합니다.</p>
-<p class="muted" id="portHelp">이 PC에서 띄운 웹페이지 주소가 http://localhost:3000이면 3000을 넣으세요. 여러 번호는 쉼표로 구분합니다. 이 설정 관리 페이지는 접근할 수 없습니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. ‘조작 허용’은 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
-<p class="muted" id="bDetail"></p></section>
+<p class="muted" id="portHelp">이 PC에서 띄운 웹페이지 주소가 http://localhost:3000이면 3000을 넣으세요. 여러 번호는 쉼표로 구분합니다. 이 설정 관리 페이지는 접근할 수 없습니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. <span class="nowrap">‘조작 허용’은</span> 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
+<p class="muted" id="bDetail"></p>
+<div class="row"><button id="browserProbe" type="button" disabled aria-describedby="probeHelp">브라우저 연결 점검</button><span id="probeState" class="pill" role="status" aria-live="polite">아직 점검하지 않음</span></div>
+<p class="muted" id="probeHelp">허용된 탭 목록만 조회합니다. 탭을 열거나 이동·새로고침·클릭·입력하지 않습니다. 성공해도 모든 사이트의 로그인이나 조작 가능 여부를 보장하지 않습니다.</p>
+<p class="muted" id="probeDetail"></p><p class="muted" id="browserActivity"></p><p class="muted" id="browserError"></p>
+<details><summary>브라우저 실행 통계와 진단 정보</summary><div id="browserStats"></div>
+<p class="muted">통계는 이 프로그램의 프로세스 시작 이후 집계입니다. MCP 요청과 내부 REPL 호출은 다른 계층이므로 합산하지 않습니다. 성공은 해당 계층의 응답 검증 완료이며, 실패해도 외부 변경이 없었다는 뜻은 아닙니다. 변경 여부는 최근 작업 기록에서 확인하세요.</p>
+<p class="muted" id="browserTools"></p></details></section>
 <section aria-labelledby="h-ops"><h2 id="h-ops">최근 작업 기록</h2><p class="muted">ChatGPT가 요청한 변경 작업과 처리 결과입니다. ‘변경 여부 확인 필요’가 표시되면 실제 파일이나 페이지를 확인한 뒤 다시 요청하세요.</p><div id="ops"></div></section>
 </main>
 <script>
@@ -73,7 +79,7 @@ renderThemeButton();
 const left = (iso) => { const s = Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 1000)); return Math.floor(s / 60) + "분 " + (s % 60) + "초"; };
 const permLabel = { files: { off: "사용 안 함", read: "내용 보기만", write: "읽기·변경 허용" }, commands: { off: "실행 안 함", approve: "내 확인 후 실행", full: "확인 없이 실행" } };
 const browserLabel = { off: "사용 안 함", observe: "내용 보기만", control: "조작 허용", full: "전송까지 바로 실행" };
-const browserState = { not_started: "첫 사용을 기다리는 중", ready: "사용 준비됨", degraded: "연결 확인 필요", blocked: "사용할 수 없음" };
+const browserState = { not_started: "MCP 연결 전", ready: "MCP 연결 확인됨", degraded: "MCP 연결 확인 필요", blocked: "MCP 연결 사용할 수 없음" };
 const statusLabel = { running: "실행 중", queued: "차례를 기다리는 중", unknown: "결과 확인 필요", succeeded: "완료", failed: "실패", cancelled: "취소", awaiting_approval: "내 확인을 기다리는 중" };
 const effectLabel = { none: "변경 없음", applied: "변경됨", partial: "일부 변경됨", unknown: "변경 여부 확인 필요" };
 const toolLabel = { file_create: "파일 만들기", file_write: "파일 만들기", file_patch: "파일 수정", file_write_bytes: "파일 저장", file_mkdir: "폴더 만들기", file_copy: "파일 복사", file_move: "파일 이동", file_delete: "파일 삭제", file_restore: "파일 복원", file_apply: "여러 파일 작업", command: "명령 실행", command_start: "명령 실행", command_input: "명령에 입력 전달", browser_act: "브라우저 조작", browser_act_batch: "브라우저 여러 단계 조작", browser_upload: "사이트에 파일 올리기", browser_download: "사이트에서 파일 받기" };
@@ -82,6 +88,31 @@ const kindLabel = { command: "명령 실행", browser_submit: "브라우저 전�
 const approvalSummary = (a) => { const d = a.display; if (a.kind === "command") return "실행할 명령: " + (Array.isArray(d.command) ? d.command.join(" ") : d.command) + " / 작업 위치: " + (d.cwd || "."); if (a.kind === "file_delete_permanent") return "영구 삭제할 파일·폴더: " + (d.delete || []).map((x) => x.path).join(", ") + " (복구할 수 없습니다)"; return "대상: " + (d.page || d.path || "아래 세부 내용 확인"); };
 const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>확인 생략 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>다시 내 확인 받기</button>" : p.permissions.commands === "full" || p.permissions.commands === "off" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 폴더에 요청한 명령을 내 확인 없이 실행합니다. 끝나면 다시 내 확인을 받습니다.'>1시간 확인 생략</button>";
 let busy = false, startupDirty = false, updateDirty = false;
+const browserTime = (iso) => iso ? new Date(iso).toLocaleString() : "기록 없음";
+const browserCounts = (c) => "시도 " + c.attempted + " · 성공 " + c.succeeded + " · 실패 " + c.failed + " · 진행 중 " + c.inFlight;
+const diagnosisText = (e) => { if (!e) return ""; const d = e.details || e; return "오류 코드 " + e.code + (d.category ? " / " + d.category : "") + " · " + e.message + (d.recovery ? " · 복구 안내: " + d.recovery : ""); };
+function renderBrowserDiagnostics(s) {
+  const b = s.status.browser, p = b.probe;
+  $("bDetail").textContent = "MCP 연결: " + (browserState[b.state] || "상태 확인 필요") + " · 연결·도구 형식 확인 시도 시각: " + browserTime(b.checkedAt) + ". 이 시각은 최근 브라우저 동작 성공 시각이 아닙니다.";
+  $("browserActivity").textContent = "최근 실제 성공: " + browserTime(b.lastSuccessAt) + " · 최근 실패: " + browserTime(b.lastFailureAt) + (b.lastSuccessAt ? ". 과거 성공 기록이며 현재 사용 가능 여부는 다시 점검할 수 있습니다." : ". 아직 정상 동작 확인 기록이 없습니다. 연결 점검으로 확인하세요.");
+  $("browserError").textContent = b.lastError ? "최근 실패 진단 (" + browserTime(b.lastError.at) + "): " + diagnosisText(b.lastError) : "기록된 브라우저 오류 없음";
+  const probing = p.status === "running";
+  $("browserProbe").disabled = probing || !s.connectionEnabled || b.access === "off";
+  $("browserProbe").textContent = probing ? "브라우저 연결 점검 중…" : "브라우저 연결 점검";
+  $("browserProbe").title = !s.connectionEnabled ? "ChatGPT의 PC 작업을 허용한 뒤 점검할 수 있습니다." : b.access === "off" ? "브라우저 사용을 허용한 뒤 점검할 수 있습니다." : "허용된 탭 목록을 조회합니다.";
+  $("probeState").textContent = { never: "아직 점검하지 않음", running: "명시적 점검 진행 중", succeeded: "탭 목록 조회 성공", failed: "명시적 점검 실패" }[p.status];
+  $("probeState").className = "pill " + (p.status === "succeeded" ? "ok" : p.status === "failed" ? "bad" : "warn");
+  $("probeDetail").textContent = "명시적 점검 최근 기록: 시작 " + browserTime(p.startedAt) + " · 완료 " + browserTime(p.completedAt) + (p.status === "succeeded" ? " · 허용된 탭 " + p.visibleTabs + "개 확인" : p.status === "failed" ? " · " + diagnosisText(p.error) : "");
+  const requests = s.status.browserRequests, repl = b.replStats;
+  const lines = [
+    "브라우저 MCP 요청 (집계 시작 " + browserTime(requests.since) + "): " + browserCounts(requests) + " · 승인 대기 " + requests.awaitingApproval + " · 이 중 명시적 진단 요청 " + requests.diagnosticRequests,
+    "내부 REPL 호출 (집계 시작 " + browserTime(repl.startedAt) + "): " + browserCounts(repl),
+    "내부 REPL 호출 중 진단 점검: " + browserCounts(repl.diagnostic),
+    "기존 REPL 호출 시도 카운터 (asideToolCalls.repl): " + (s.status.asideToolCalls.repl ?? 0) + "회. 성공 횟수가 아닙니다. 관리 페이지 점검은 내부 REPL 통계에만 포함됩니다."
+  ];
+  $("browserStats").innerHTML = lines.map((line) => "<p class='muted'>" + esc(line) + "</p>").join("");
+  $("browserTools").textContent = "브라우저 실행 백엔드: " + b.backend + " · Aside 서버가 제공한다고 알린 도구: " + (b.toolsAdvertised.length ? b.toolsAdvertised.join(", ") : "아직 확인하지 않음") + ". 제공 목록은 이 브리지에서 실제 사용한 목록이 아닙니다.";
+}
 const updateSummary = (u) => {
   if (u.problem) return "현재 버전 " + u.currentVersion + " · 자동 업데이트 설정 파일을 읽지 못했습니다. 원하는 상태로 체크한 뒤 설정 저장을 누르면 다시 만듭니다.";
   const when = u.lastCheckedAt ? "마지막 확인 " + new Date(u.lastCheckedAt).toLocaleString() + " · " : "";
@@ -128,18 +159,26 @@ async function refresh() {
   $("approvals").innerHTML = ap.length ? "<table><tr><th>작업</th><th>내용</th><th>작업 폴더</th><th>남은 시간</th><th></th></tr>" + ap.map((a) => "<tr><td>" + esc(kindLabel[a.kind] || "작업 확인") + "</td><td>" + esc(approvalSummary(a)) + "<details><summary>실행할 내용 자세히 보기</summary><code>" + esc(JSON.stringify(a.display)) + "</code></details></td><td>" + esc(projectName(s, a.projectId)) + "</td><td>" + left(a.expiresAt) + "</td><td class='row'><button class='primary' data-appr='" + a.id + "' data-d='approved'>허용</button><button class='danger' data-appr='" + a.id + "' data-d='denied'>거절</button></td></tr>").join("") + "</table>" : "<p class='empty'>내 확인을 기다리는 작업이 없습니다.</p>";
   $("projects").innerHTML = s.projects.length ? "<table><tr><th>폴더 이름</th><th>폴더 위치</th><th>파일 사용</th><th>명령 실행</th><th>비밀번호·키 파일</th><th></th></tr>" + s.projects.map((p) => "<tr><td>" + esc(p.name) + "<br><code>" + esc(p.id) + "</code></td><td class='mono'>" + esc(p.root) + "</td><td><select aria-label='파일 사용 범위' data-proj='" + p.id + "' data-k='files'>" + ["off", "read", "write"].map((v) => "<option value='" + v + "'" + (p.permissions.files === v ? " selected" : "") + ">" + permLabel.files[v] + "</option>").join("") + "</select></td><td><select aria-label='명령 실행 범위' data-proj='" + p.id + "' data-k='commands'>" + ["off", "approve", "full"].map((v) => "<option value='" + v + "'" + (p.permissions.commands === v ? " selected" : "") + ">" + permLabel.commands[v] + "</option>").join("") + "</select>" + fullCell(p) + "</td><td><select aria-label='비밀번호·키 파일 사용' data-proj='" + p.id + "' data-k='allowSensitiveFiles'><option value='false'" + (!p.permissions.allowSensitiveFiles ? " selected" : "") + ">차단</option><option value='true'" + (p.permissions.allowSensitiveFiles ? " selected" : "") + ">허용</option></select></td><td><button class='danger' data-del='" + p.id + "'>등록 해제</button></td></tr>").join("") + "</table>" : "<p class='empty'>등록된 작업 폴더가 없습니다.</p>";
   if (document.activeElement?.closest("#brForm") == null) { $("bAccess").value = s.browserConfig.access; $("bOrigins").value = s.browserConfig.allowedOrigins.join(","); $("bPorts").value = s.browserConfig.allowedLoopbackPorts.join(","); }
-  $("bDetail").textContent = b.state === "ready" ? "Aside 브라우저가 준비되어 있습니다. 위에서 허용한 범위 안에서 사용할 수 있습니다." : b.state === "not_started" ? "첫 브라우저 작업을 요청하면 Aside와 연결합니다. 아직 사용하지 않았다면 이 표시는 정상입니다." : "Aside 브라우저를 사용할 수 있는지 확인이 필요합니다. Aside가 설치되어 있는지, 개발자 설정이 켜져 있는지 확인하세요.";
+  renderBrowserDiagnostics(s);
   $("ops").innerHTML = s.operations.length ? "<table><tr><th>시간</th><th>작업</th><th>작업 폴더</th><th>처리 결과</th><th>실제 변경</th></tr>" + s.operations.map((o) => "<tr><td>" + esc(new Date(o.createdAt).toLocaleString()) + "</td><td title='" + esc(o.tool) + "'>" + esc(toolLabel[o.tool] || "기타 작업") + "</td><td>" + esc(projectName(s, o.projectId)) + "</td><td>" + esc(statusLabel[o.status] || "결과 확인 필요") + (o.error ? " <span class='muted'>문제 코드: " + esc(o.error.code) + "</span>" : "") + "</td><td>" + esc(effectLabel[o.effect] || "변경 여부 확인 필요") + "</td></tr>").join("") + "</table>" : "<p class='empty'>아직 기록된 작업이 없습니다.</p>";
   window.scrollTo(0, y);
 }
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("button"); if (!t) return;
+  const t = e.target.closest("button"); if (!t || t.disabled) return;
   if (t.id === "theme") { const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = theme; localStorage.setItem("cta_admin_theme", theme); renderThemeButton(); return; }
   if (busy) return;
   busy = true;
   t.disabled = true;
   try {
-    if (t.dataset.oauth) { await api("oauth/" + t.dataset.oauth, "POST", { decision: t.dataset.d }); say(t.dataset.d === "approve" ? "연결을 승인했습니다." : "연결을 거부했습니다."); }
+    if (t.id === "browserProbe") {
+      t.textContent = "브라우저 연결 점검 중…";
+      $("probeState").textContent = "명시적 점검 진행 중";
+      $("probeState").className = "pill warn";
+      const r = await api("browser/probe", "POST", {});
+      const p = r.browser.probe;
+      say(p.status === "succeeded" ? "허용된 탭 목록 조회에 성공했습니다. 사이트 로그인이나 조작 여부는 별도 확인이 필요합니다." : "브라우저 연결 점검 실패: " + diagnosisText(p.error), p.status !== "succeeded");
+    }
+    else if (t.dataset.oauth) { await api("oauth/" + t.dataset.oauth, "POST", { decision: t.dataset.d }); say(t.dataset.d === "approve" ? "연결을 승인했습니다." : "연결을 거부했습니다."); }
     else if (t.dataset.appr) { await api("approvals/" + t.dataset.appr, "POST", { decision: t.dataset.d }); say(t.dataset.d === "approved" ? "승인했습니다. 작업이 시작됩니다." : "거부했습니다."); }
     else if (t.dataset.del) { if (confirm("목록에서만 제거합니다. 폴더와 파일은 그대로 남습니다.")) { await api("projects/" + t.dataset.del, "DELETE"); say("프로젝트를 목록에서 제거했습니다."); } }
     else if (t.dataset.full) { await api("projects/" + t.dataset.full, "PATCH", { fullMinutes: Number(t.dataset.min) }); say(t.dataset.min === "0" ? "명령 실행 전에 다시 내 확인을 받도록 바꿨습니다." : "60분 동안 이 폴더에 요청한 명령은 확인 없이 실행합니다."); }
@@ -147,7 +186,14 @@ document.addEventListener("click", async (e) => {
     else if (t.id === "stop") { const r = await api("emergency", "POST", {}); say(r.emergencyStop ? "새 변경 작업을 잠시 멈췄습니다." : "새 변경 작업을 다시 허용했습니다."); }
     else if (t.id === "cancelJobs") { const r = await api("cancel-jobs", "POST", {}); say("실행 중이던 명령 " + r.cancelled + "개를 취소했습니다."); }
     else if (t.id === "revoke") { if (confirm("로그인 방식으로 연결한 앱의 연결을 해제합니다. 다시 사용하려면 ChatGPT에서 로그인해야 합니다. 해제할까요?")) { const r = await api("revoke-all", "POST", {}); say("로그인 연결 " + r.revoked + "개를 해제했습니다."); } }
-  } catch (err) { say(err.message, true); } finally { busy = false; t.disabled = false; refresh(); }
+  } catch (err) {
+    say(err.message, true);
+    if (t.id === "browserProbe") { $("probeState").textContent = "점검 요청을 완료하지 못함"; $("probeState").className = "pill bad"; }
+  } finally {
+    busy = false; t.disabled = false;
+    if (t.id === "browserProbe") t.textContent = "브라우저 연결 점검";
+    refresh();
+  }
 });
 document.addEventListener("change", async (e) => {
   const s = e.target.closest("select[data-proj]"); if (!s) return;

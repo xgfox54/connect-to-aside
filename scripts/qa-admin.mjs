@@ -14,6 +14,7 @@ const { Core } = await import(pathToFileURL(join(dist, 'core/core.js')));
 const { LocalApprovalOAuth } = await import(pathToFileURL(join(dist, 'security/oauth.js')));
 const { AdminServer } = await import(pathToFileURL(join(dist, 'admin/server.js')));
 const core = new Core();
+if (process.argv.includes('--missing-cli')) core.config.update(c => { c.browser.asideCli = join(base, 'missing-aside.exe'); });
 const qaProject = core.config.addProject(workspace, 'QA 시험 프로젝트', 'full-write');
 // a pending permanent-delete approval so the approvals table shows the new kind label
 (await import('node:fs')).writeFileSync(join(workspace, 'qa-delete-me.txt'), 'qa');
