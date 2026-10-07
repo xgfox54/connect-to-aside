@@ -1,36 +1,60 @@
 {
   "build": {
-    "version": "0.1.0-beta.7",
-    "sourceSha256": "662463702970fd0b24c90ba73e8648d330fc901deb437e8a62aa42fbe89244a6",
+    "version": "1.2.2",
+    "sourceSha256": "e584983472cadc6fd892c7c437f25956de96d632b1a9d83b67ae9d752102ece9",
     "node": "v24.18.0"
   },
-  "at": "2026-10-03T12:18:10.184Z",
+  "at": "2026-10-07T12:27:43.603Z",
   "asideState": {
-    "state": "degraded",
-    "detail": "Aside MCP connection closed; it reconnects on the next browser call",
-    "cliPath": "C:\\Users\\USER\\AppData\\Local\\Aside\\CLI\\current\\aside.exe",
-    "serverVersion": "1.26.916.1741",
+    "state": "not_started",
+    "detail": "browser connection closed",
+    "cliPath": "C:\\Users\\Rumans\\AppData\\Local\\Aside\\CLI\\current\\aside.exe",
+    "serverVersion": "1.26.1003.2338",
     "toolsAdvertised": [
       "repl",
       "memory_search",
       "exec"
     ],
     "replSchemaHash": "777416eb83ba5c7fd452a7972513c120563017f11c7541bdb678703dd64e709e",
-    "checkedAt": "2026-10-03T12:17:33.914Z"
+    "checkedAt": "2026-10-07T12:27:03.863Z",
+    "backend": "aside_repl",
+    "lastSuccessAt": "2026-10-07T12:27:43.503Z",
+    "lastFailureAt": "2026-10-07T12:27:42.701Z",
+    "lastError": {
+      "code": "STALE_SNAPSHOT",
+      "category": "task",
+      "message": "The tab changed; observe it again before retrying.",
+      "recovery": "Observe the tab again and check the requested target before retrying.",
+      "at": "2026-10-07T12:27:42.701Z",
+      "reason": "stale_snapshot"
+    },
+    "replStats": {
+      "startedAt": "2026-10-07T12:27:02.868Z",
+      "attempted": 34,
+      "succeeded": 31,
+      "failed": 3,
+      "inFlight": 0,
+      "diagnostic": {
+        "attempted": 0,
+        "succeeded": 0,
+        "failed": 0,
+        "inFlight": 0
+      }
+    }
   },
-  "elapsedMs": 36508,
+  "elapsedMs": 40723,
   "results": [
     {
       "id": "E12a",
       "name": "browser_tabs lists real Aside tabs",
       "result": "pass",
-      "detail": "visible=1 hidden=0"
+      "detail": "visible=3 hidden=0"
     },
     {
       "id": "E12b",
       "name": "open fixture + snapshot with refs",
       "result": "pass",
-      "detail": "http://127.0.0.1:47811/index.html"
+      "detail": "http://127.0.0.1:61891/index.html"
     },
     {
       "id": "E13a",
@@ -63,7 +87,7 @@
       "id": "E16",
       "name": "external_submit waits for local approval",
       "result": "pass",
-      "detail": "apr_eADsaKNYzuLf"
+      "detail": "apr_LuhXvXFRoGE1"
     },
     {
       "id": "E16b",
@@ -85,7 +109,7 @@
       "id": "E15b",
       "name": "upload needs approval under control access",
       "result": "pass",
-      "detail": "apr_UFPE0-D3TGDL"
+      "detail": "apr_0fYzZ8WFwOR4"
     },
     {
       "id": "E15c",
@@ -119,7 +143,7 @@
       "id": "E13c",
       "name": "link navigation within allowed origin",
       "result": "pass",
-      "detail": "http://127.0.0.1:47811/page2.html"
+      "detail": "http://127.0.0.1:61891/page2.html"
     },
     {
       "id": "E12e",
@@ -141,7 +165,7 @@
       "id": "E23a",
       "name": "reload with the same URL invalidates the old snapshot",
       "result": "pass",
-      "detail": "STALE_SNAPSHOT the tab changed since the snapshot; call browser_observe again"
+      "detail": "STALE_SNAPSHOT The tab changed; observe it again before retrying."
     },
     {
       "id": "E23b",
@@ -164,7 +188,7 @@
       "id": "E21",
       "name": "no Aside agent (exec) calls; only repl",
       "result": "pass",
-      "detail": "{\"repl\":32}"
+      "detail": "{\"repl\":34}"
     }
   ]
 }

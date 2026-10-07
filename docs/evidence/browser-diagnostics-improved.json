@@ -1,0 +1,79 @@
+{
+  "at": "2026-10-07T12:32:34.490Z",
+  "baseline": false,
+  "build": {
+    "version": "1.2.2",
+    "sourceSha256": "e584983472cadc6fd892c7c437f25956de96d632b1a9d83b67ae9d752102ece9",
+    "node": "v24.18.0"
+  },
+  "results": [
+    {
+      "name": "shared REPL delayed concurrent attachment preserves each target",
+      "ok": true,
+      "detail": [
+        [
+          "fixture-a",
+          "fixture-b"
+        ],
+        [
+          "fixture-a",
+          "fixture-b"
+        ],
+        [
+          "fixture-a",
+          "fixture-b"
+        ]
+      ]
+    },
+    {
+      "name": "cached status makes no REPL calls",
+      "ok": true
+    },
+    {
+      "name": "explicit duplicate probes coalesce to one tabs-only call",
+      "ok": true
+    },
+    {
+      "name": "concurrent bridge observations preserve target and title",
+      "ok": true
+    },
+    {
+      "name": "same snapshot admits one changing request",
+      "ok": true
+    },
+    {
+      "name": "only one fixture click executed",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "validated real browser health and scoped diagnostic stats",
+      "ok": true,
+      "detail": {
+        "backend": "aside_repl",
+        "lastSuccessAt": "2026-10-07T12:31:38.464Z",
+        "probe": {
+          "status": "succeeded",
+          "startedAt": "2026-10-07T12:31:36.848Z",
+          "completedAt": "2026-10-07T12:31:36.887Z",
+          "error": null,
+          "scope": "allowed_tab_list",
+          "visibleTabs": 2
+        },
+        "replStats": {
+          "startedAt": "2026-10-07T12:31:32.855Z",
+          "attempted": 17,
+          "succeeded": 17,
+          "failed": 0,
+          "inFlight": 0,
+          "diagnostic": {
+            "attempted": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "inFlight": 0
+          }
+        }
+      }
+    }
+  ]
+}

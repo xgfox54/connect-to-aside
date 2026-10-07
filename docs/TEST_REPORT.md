@@ -1,3 +1,22 @@
+# 1.2.2 진단 개선 검증 — 2026-10-07
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| TypeScript / build | pass | 기존 의존성, package/lock/src 버전 일치. outputs/verification.json의 소스·dist 파일별 해시 |
+| 단위·통합 테스트 | pass | 187/187, 11파일. .omo/evidence/full-tests.txt |
+| 기존 stdio MCP | pass | 11/11, 실제 임시 파일·명령·연결 차단/복구 |
+| 설치본 대비 계약 | pass | 34개, 기존 인자/annotations/outputSchema 유지. browser_status에 선택 probe만 추가 |
+| 실제 Aside 진단/동시성 | pass | 7/7. docs/evidence/browser-diagnostics-improved.json |
+| 기존 실제 Aside E2E | partial | 24 pass / 2 fail. 스크린샷과 그 이미지 읽기 실패. 1.2.1 설치 코드도 같은 PC·시험 사이트에서 CDP 캡처 타임아웃 재현 |
+| 관리자 UI | pass | 실제 점검 성공·CLI 부재 실패, 두 테마×375/768/1280, 점검 중·키보드 포커스 20 PNG. 독립 두 검토 최종 PASS |
+| Windows 트레이/프로필 | pass | 기존 Test-Windows.ps1, 임시 컴파일·시험만 수행 |
+| 최초 단계 운영 설치/재시작/서명/게시 | 미실행 | 최초 검증은 작업지시서의 별도 승인 조건에 따라 운영 1.2.1을 유지. 이후 사용자가 설치본 교체와 GitLab 배포를 승인 |
+| 승인 후 운영 설치/재시작 | pass | 1.2.2 설치 완료와 운영 관리자 API 응답 확인. config/admin-token/auto-update/tunnel-api-key/tunnel-profile/approvals 6개 파일 바이트 유지 |
+
+T01–T14 대응, 응답 예시, 수정 위치와 한계는 [개선 결과 보고서](DIAGNOSTICS_IMPROVEMENT_2026-10-07.md)에 있습니다.
+
+---
+
 # 1.2.1 보안 개선 검증 — 2026-10-04
 
 | 검사 | 상태 | 근거 |

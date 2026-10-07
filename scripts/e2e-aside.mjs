@@ -37,7 +37,9 @@ try {
     const art = core.artifactRead(shot.structured.artifactId);
     check("E12d", "artifact_read returns the image", art.images?.[0]?.data === shot.images[0].data);
   } else check("E12d", "artifact_read returns the image", false, "not run: no screenshot was produced");
-  const sub = await core.browserAct({ targetId: o.targetId, snapshotId: c.structured.snapshotId, action: "click", ref: btn, effect: "external_submit", clientRequestId: "e2e-submit-01" });
+  const submitObservation = await core.browserObserve({ targetId: o.targetId });
+  const submitRef = submitObservation.tree.match(/button "확인" \[ref=(e\d+)\]/)[1];
+  const sub = await core.browserAct({ targetId: o.targetId, snapshotId: submitObservation.snapshotId, action: "click", ref: submitRef, effect: "external_submit", clientRequestId: "e2e-submit-01" });
   check("E16", "external_submit waits for local approval", sub.structured.status === "awaiting_approval", sub.structured.approvalId);
   core.approvals.decide(sub.structured.approvalId, "denied");
   check("E16b", "denied submit is cancelled, not executed", core.receipts.get(sub.structured.operationId)?.status === "cancelled");

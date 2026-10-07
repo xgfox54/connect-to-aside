@@ -1,4 +1,4 @@
-# API 계약 — 0.1.0-beta.8
+# API 계약 — 1.2.2
 
 모든 도구 결과는 `structuredContent`에 공통 봉투를 담습니다: `schemaVersion`, `requestId`, `clientRequestId`, `operationId`, `status`(awaiting_approval·running·succeeded·failed·cancelled·unknown), `operationSucceeded`, `effectStatus`(none·applied·partial·unknown), `error{code,message,details?}`, 실행 모드 필드, 도구별 데이터.
 
@@ -59,6 +59,28 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 2. 대상이 있는 단계는 실행 직전에 정확히 1개 요소와 일치해야 합니다. 0개면 `target_not_found`, 2개 이상이면 `target_ambiguous`로 그 단계 전에 멈춥니다.
 3. 각 단계 뒤 URL 또는 문서 식별값이 바뀌면 멈추고, 실행하지 않은 첫 단계 번호를 `stopped.index`로 돌려줍니다. 응답에 담긴 새 스냅샷으로 이어서 진행합니다.
 4. 하나라도 전송·게시·결제·삭제·계정 변경이면 `effect:"external_submit"`. 브라우저 권한이 control이면 batch 전체가 로컬 승인 대상입니다.
+
+## 브라우저 상태와 명시적 점검
+
+`runtime_status`, 인자 없는 `browser_status`, 관리자 페이지 자동 갱신은 캐시만 읽습니다. Aside 연결 생성이나 REPL 호출을 하지 않습니다. `browser_status({probe:true})`와 인증된 로컬 `POST /api/browser/probe`만 고정 탭 목록 템플릿을 실행합니다. 브라우저·연결 사용 권한과 URL 정책을 적용하며 탭을 열거나 조작하지 않습니다. 겹치는 점검은 하나로 합치고 전체 요청을 10초로 제한합니다. 성공은 탭 목록 응답 확인을 뜻하며 사이트 로그인·후속 조작을 보장하지 않습니다.
+
+| 필드 | 의미 |
+|---|---|
+| `browser.backend` | `aside_repl`. 제공 도구 목록과 실제 실행 경로를 구분 |
+| `browser.checkedAt` | 최근 연결·도구 형식 확인 시도 시각. 동작 성공 시각이 아님 |
+| `browser.lastSuccessAt` | 해당 프로세스에서 REPL 응답을 파싱·검증한 최근 성공. 점검 호출 포함; 전체 MCP 작업 성공과 다름 |
+| `browser.lastFailureAt`, `lastError` | 최근 어댑터 실패 시각과 안전한 `code/category/message/recovery/at`. 이후 성공해도 실패 이력은 유지 |
+| `browser.probe` | `status:never/running/succeeded/failed`, 시작·완료 시각, 오류, `scope:allowed_tab_list`, 허용된 탭 수 |
+| `browser.replStats` | `startedAt`부터 내부 REPL **디스패치**의 attempted/succeeded/failed/inFlight. diagnostic은 포함된 진단 호출의 부분집합 |
+| `browserRequests` | `since`부터 브라우저 MCP 핸들러 요청의 attempted/succeeded/failed/inFlight, awaitingApproval, unresolved, diagnosticRequests, byTool. 로컬 관리자 점검은 제외 |
+| `asideToolCalls.repl` | 기존 REPL 디스패치 시도 카운터. 성공 횟수가 아님 |
+| `asideAgentCalls` | 기존 호환 필드 유지. 새 AI 실행 경로를 의미하지 않음 |
+
+통계는 프로세스 재시작 시 초기화하며 연결 재생성만으로 초기화하지 않습니다. MCP 핸들러에 도달하기 전 SDK 인자 검증 거부는 MCP 요청 통계에 포함하지 않습니다. MCP 재생 응답도 요청 1회로 세지만 REPL을 다시 호출하지 않습니다. 승인 대기 응답은 성공으로 세지 않고, 이후 로컬 승인 실행은 REPL 통계에 반영됩니다. MCP 진단 요청 수와 REPL 진단 호출 수는 합치기 때문에 다를 수 있습니다. CLI 부재·연결 실패·실행 직전 권한 거부로 디스패치하지 않았다면 REPL 시도 수는 0입니다.
+
+오류 분류는 `cli_missing`, `connection`, `connection_closed`, `timeout`, `schema`, `protocol`, `task`, `permission`, `missing_result`, `json_parse`, `result_shape`입니다. 알려진 작업 오류는 `reason:tab_not_found/target_not_found/stale_snapshot/script_error`를 붙입니다. 페이지 원문·입력값·임의 스크립트·비밀값을 오류에 반영하지 않습니다. 일반 MCP 봉투 오류의 분류는 `error.details.category/recovery`에 있고, `lastError`에는 직접 있습니다. 로컬 권한 거부 등 어댑터에 도달하지 않은 오류는 기존 봉투를 유지합니다.
+
+생산 브라우저 호출은 각 결과 스키마를 검사합니다. 필수 필드·타입·이미지·다운로드 바이트가 맞지 않으면 `isError:true`이고 성공으로 집계하지 않습니다. MCP 통신 실패·종료·타임아웃은 이전 스냅샷을 무효화하고 연결을 정리하며 다음 요청에서 재연결합니다. 반면 정상 MCP 응답이 보고한 브라우저 내부 타임아웃·CDP 연결 장애에는 `source:browser_task`를 붙이고 스냅샷만 무효화합니다. 살아 있는 MCP 연결을 끊어 해당 세션의 탭을 닫지 않습니다. 변경 작업은 자동 재시도하지 않습니다. `effectStatus:unknown`이면 같은 `operationId`를 조회하고 실제 변경 여부를 확인한 뒤 새 작업을 결정하세요.
 
 ## 주요 오류 코드
 

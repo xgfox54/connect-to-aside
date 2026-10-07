@@ -1,0 +1,11 @@
+{
+  "at": "2026-10-07T12:13:18.240Z",
+  "baselineVersion": "1.2.1",
+  "succeeded": false,
+  "errorCode": "BROWSER_SCRIPT_ERROR",
+  "timedOut": true,
+  "cdpMentioned": true,
+  "elapsedMs": 30073,
+  "rawTimedOut": false,
+  "rawCdpMentioned": true
+}
