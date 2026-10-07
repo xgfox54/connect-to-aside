@@ -144,4 +144,8 @@
 
 사용자의 설치본 교체·GitLab 배포 승인 후 1.2.2 설치를 실행했습니다. 설치 로그가 성공과 Windows 재시작 불필요를 기록했고, 새 운영 관리자 API에서 version 1.2.2, 프로젝트 1개, 실행 중 작업 0, 승인 대기 0을 확인했습니다. config.json, admin-token, auto-update.json, tunnel-api-key.dpapi, tunnel-profile.yaml, approvals.json 6개 파일은 별도의 사용자 전용 백업과 바이트가 일치합니다.
 
-커밋 전 새 파일 끝의 빈 줄을 정리한 최종 소스+lock 해시는 `f5c3fe3fef834165b8a3aea2dd6224dd430ed4a18452f97addf33b873e06eabb`, 소스 입력 manifest는 `c5198b3db24f15e9752c472d09036ba31a89a36104cdb1cbad6600ab119393c9`입니다. dist 33개 파일의 manifest는 위 검증 단계와 같은 `87ce96ca2c6264b19be72b94bc5a0f13ec618a095970cf04dfc0e1138fa8a044`이며 실행 코드는 동일합니다. 최종 배포 파일의 개별 해시는 릴리스의 SHA256SUMS.txt에서 확인하세요.
+커밋 전 새 파일 끝의 빈 줄을 정리했습니다. 이후 GitLab pre-receive 보안 검사가 기존 잠금 의존성의 GHSA-6qxp-vccf-f47h와 GHSA-68fv-2mgg-jv7q를 탐지해 push를 거부했습니다. 배포를 완료하기 위해 MCP SDK만 1.30.1 → 1.31.0, 개발 의존성 source-map-js만 1.2.1 → 1.2.2로 갱신했습니다. npm audit와 npm audit --omit=dev 모두 취약점 0건이며, 단위·통합 테스트 187/187(43.73초), stdio MCP 11/11을 다시 통과했습니다. 취약점 수정 버전은 [SDK 공식 권고](https://github.com/advisories/GHSA-6qxp-vccf-f47h)와 [source-map-js 권고](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)에서 확인했습니다.
+
+의존성 수정 후 최종 소스+lock 해시는 `54ff661ea778dc900851a19167672ab559d1a13f134ce8fb9adb091120f5f0b6`, 소스 입력 manifest는 `7c0fb173707f6d2b64e5a43582640a34e5bb44569e2fd86f08ca5fb538322dee`입니다. dist 33개 파일의 manifest는 위 검증 단계와 같은 `87ce96ca2c6264b19be72b94bc5a0f13ec618a095970cf04dfc0e1138fa8a044`입니다. 최종 배포 파일의 개별 해시는 릴리스의 SHA256SUMS.txt에서 확인하세요.
+
+설치 직후 프로세스에서 CLI 조회와 프로젝트 realpath가 실패한 사례를 확인했습니다. 기존 설정을 변경하지 않고 소유한 브리지 프로세스를 종료한 뒤 트레이에서 새로 시작하자 복구됐습니다. 실제 ChatGPT 커넥터의 runtime_status가 version 1.2.2와 도구 34개를 반환했고 browser_status({probe:true})도 성공했습니다. 최종 설치는 설치기의 자동 재시작 대신 별도 프로세스에서 시작하고 같은 점검을 다시 확인합니다. 데스크탑의 기존 DPAPI 서명 키에서 파생한 공개키가 설치본의 신뢰 공개키와 일치하는 것도 확인했습니다. 개인키는 이전하지 않습니다.

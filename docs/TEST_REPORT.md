@@ -12,6 +12,8 @@
 | Windows 트레이/프로필 | pass | 기존 Test-Windows.ps1, 임시 컴파일·시험만 수행 |
 | 최초 단계 운영 설치/재시작/서명/게시 | 미실행 | 최초 검증은 작업지시서의 별도 승인 조건에 따라 운영 1.2.1을 유지. 이후 사용자가 설치본 교체와 GitLab 배포를 승인 |
 | 승인 후 운영 설치/재시작 | pass | 1.2.2 설치 완료와 운영 관리자 API 응답 확인. config/admin-token/auto-update/tunnel-api-key/tunnel-profile/approvals 6개 파일 바이트 유지 |
+| GitLab 보안 검사 대응 | pass (로컬) | SDK 1.31.0, source-map-js 1.2.2. npm audit 및 --omit=dev 취약점 0. 전체 187/187 재검증(43.73초), stdio 11/11 |
+| 실제 ChatGPT 커넥터 | pass | 운영 runtime_status version 1.2.2 / 도구 34개. 정상 재시작 후 browser_status({probe:true}) 탭 목록 조회 성공 |
 
 T01–T14 대응, 응답 예시, 수정 위치와 한계는 [개선 결과 보고서](DIAGNOSTICS_IMPROVEMENT_2026-10-07.md)에 있습니다.
 

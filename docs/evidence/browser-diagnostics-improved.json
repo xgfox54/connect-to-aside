@@ -1,9 +1,9 @@
 {
-  "at": "2026-10-07T12:32:34.490Z",
+  "at": "2026-10-07T13:07:58.043Z",
   "baseline": false,
   "build": {
     "version": "1.2.2",
-    "sourceSha256": "e584983472cadc6fd892c7c437f25956de96d632b1a9d83b67ae9d752102ece9",
+    "sourceSha256": "54ff661ea778dc900851a19167672ab559d1a13f134ce8fb9adb091120f5f0b6",
     "node": "v24.18.0"
   },
   "results": [
@@ -51,17 +51,17 @@
       "ok": true,
       "detail": {
         "backend": "aside_repl",
-        "lastSuccessAt": "2026-10-07T12:31:38.464Z",
+        "lastSuccessAt": "2026-10-07T13:07:03.733Z",
         "probe": {
           "status": "succeeded",
-          "startedAt": "2026-10-07T12:31:36.848Z",
-          "completedAt": "2026-10-07T12:31:36.887Z",
+          "startedAt": "2026-10-07T13:07:02.280Z",
+          "completedAt": "2026-10-07T13:07:02.359Z",
           "error": null,
           "scope": "allowed_tab_list",
           "visibleTabs": 2
         },
         "replStats": {
-          "startedAt": "2026-10-07T12:31:32.855Z",
+          "startedAt": "2026-10-07T13:06:55.608Z",
           "attempted": 17,
           "succeeded": 17,
           "failed": 0,
