@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from "node:path";
 import { ApprovalStore, scopeHash, type ApprovalKind, type ApprovalRecord } from "../approvals/approvals.js";
 import { AsideAdapter } from "../adapters/aside/adapter.js";
+import { tabsSchema, snapshotSchema, actSchema, batchSchema, screenshotSchema, downloadSchema } from "../adapters/aside/result-schemas.js";
 import { templates, type BatchStep, type BrowserAction } from "../adapters/aside/templates.js";
 import { checkUrl, type UrlPolicy } from "../adapters/aside/urlPolicy.js";
 import { CommandRunner, jobView, type CommandSpec, type ShellMode } from "../commands/runner.js";
@@ -12,6 +13,7 @@ import { FileOps, type UndoRecord } from "../workspace/fileOps.js";
 import { appDataDir, dataPath } from "./appdata.js";
 import { ConfigStore, effectiveProject, type Project } from "./config.js";
 import { BridgeError, errorInfo, KeyedMutex, newId, nowIso, sha256, stableStringify } from "./util.js";
+import { BrowserRequests } from "./browserRequests.js";
 
 import { VERSION } from "./version.js";
 export { VERSION } from "./version.js";
@@ -92,6 +94,10 @@ export class Core {
   readonly runner = new CommandRunner();
   readonly aside: AsideAdapter;
   readonly startedAt = nowIso();
+  readonly browserRequests = new BrowserRequests(this.startedAt);
+  private probing: Promise<void> | null = null;
+  private probe: { status: "never" | "running" | "succeeded" | "failed"; startedAt: string | null; completedAt: string | null; error: ReturnType<typeof errorInfo> | null; scope: "allowed_tab_list"; visibleTabs: number | null } =
+    { status: "never", startedAt: null, completedAt: null, error: null, scope: "allowed_tab_list", visibleTabs: null };
   emergencyStop = false;
   toolManifest: ToolManifest | null = null;
   connection: { mode: string; publicUrl: string | null; tunnel: string } = { mode: "not_started", publicUrl: null, tunnel: "none" };
@@ -215,7 +221,8 @@ export class Core {
       emergencyStop: this.emergencyStop,
       connectionEnabled: cfg.connectionEnabled,
       projects: projects.length,
-      browser: { access: cfg.browser.access, ...this.aside.state },
+      browser: this.browserState(),
+      browserRequests: this.browserRequests.view(),
       asideToolCalls: this.aside.callCounts,
       asideAgentCalls: this.aside.callCounts["exec"] ?? 0,
       runningJobs: this.runner.list().filter((j) => j.status === "running").length,
@@ -430,6 +437,7 @@ export class Core {
   }
 
   private requireBrowser(level: "observe" | "control"): string {
+    if (!this.config.get().connectionEnabled) throw new BridgeError("CONNECTION_DISABLED", "browser access is disabled in the local admin window");
     const access = this.config.get().browser.access;
     if (access === "off") throw new BridgeError("PERMISSION_DENIED", "browser access is off (change it in the local admin window)");
     if (level === "control" && access === "observe") throw new BridgeError("PERMISSION_DENIED", "browser access is observe-only");
@@ -447,9 +455,36 @@ export class Core {
 
   async browserTabs(): Promise<Record<string, unknown>> {
     this.requireBrowser("observe");
-    const { value } = await this.aside.json<{ targetId: string; title: string; url: string; active: boolean }[]>("connect-to-aside: list tabs", templates.tabs());
+    const { value } = await this.aside.json("connect-to-aside: list tabs", templates.tabs(), { schema: tabsSchema, beforeCall: () => this.requireBrowser("observe") });
     const allowed = value.filter((t) => this.tabAllowed(t.url));
     return { tabs: allowed, hiddenTabs: value.length - allowed.length, hiddenReason: "tabs outside the allowed origins/ports (or non-http pages) are not shown" };
+  }
+
+  private browserState() {
+    return { access: this.config.get().browser.access, ...this.aside.state, replStats: { ...this.aside.state.replStats, diagnostic: { ...this.aside.state.replStats.diagnostic } }, probe: { ...this.probe } };
+  }
+
+  async browserStatus(probe = false) {
+    if (probe) {
+      this.requireBrowser("observe");
+      this.probing ??= this.probeBrowser().finally(() => { this.probing = null; });
+      await this.probing;
+    }
+    return { browser: this.browserState() };
+  }
+
+  private async probeBrowser(): Promise<void> {
+    this.probe = { status: "running", startedAt: nowIso(), completedAt: null, error: null, scope: "allowed_tab_list", visibleTabs: null };
+    try {
+      const { value } = await this.aside.json("connect-to-aside: explicit browser connection probe", templates.tabs(),
+        { schema: tabsSchema, purpose: "diagnostic", timeoutMs: 10_000, beforeCall: () => this.requireBrowser("observe") });
+      this.requireBrowser("observe");
+      Object.assign(this.probe, { status: "succeeded", completedAt: nowIso(), visibleTabs: value.filter(tab => this.tabAllowed(tab.url)).length });
+    } catch (error) {
+      const info = errorInfo(error);
+      Object.assign(this.probe, { status: "failed", completedAt: nowIso(), error: info });
+      throw new BridgeError(info.code, info.message, { ...info.details, probe: { ...this.probe } });
+    }
   }
 
   private async assertTabVisible(targetId: string): Promise<void> {
@@ -467,14 +502,14 @@ export class Core {
     if (a.url) {
       this.requireBrowser("control");
       const u = checkUrl(a.url, this.policy());
-      const { value } = await this.aside.json<{ targetId: string; url: string; title: string; tree: string }>("connect-to-aside: open tab", templates.open({ url: u.href }));
+      const { value } = await this.aside.json("connect-to-aside: open tab", templates.open({ url: u.href }), { schema: snapshotSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(u.href, this.policy()); } });
       this.assertLanded(value.url);
       return { opened: true, ...this.snapshotResult(value) };
     }
     this.requireBrowser("observe");
     if (!a.targetId) throw new BridgeError("TARGET_REQUIRED", "give targetId (from browser_tabs) or url to open");
     await this.assertTabVisible(a.targetId);
-    const { value } = await this.aside.json<{ targetId: string; url: string; title: string; tree: string }>("connect-to-aside: observe", templates.observe({ targetId: a.targetId, interactive: a.interactive ?? true, selector: a.selector }));
+    const { value } = await this.aside.json("connect-to-aside: observe", templates.observe({ targetId: a.targetId, interactive: a.interactive ?? true, selector: a.selector }), { schema: snapshotSchema, beforeCall: () => this.requireBrowser("observe") });
     return this.snapshotResult(value);
   }
 
@@ -499,8 +534,8 @@ export class Core {
     checkUrl(snap.url, this.policy());
     const args = a.action === "navigate" ? { ...a, value: checkUrl(a.value ?? "", this.policy()).href } : a;
     this.markBrowserDispatch(operationId, a.targetId);
-    const { value } = await this.aside.json<{ targetId: string; url: string; title: string; tree: string; epoch?: number | null; closed?: boolean }>(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }));
-    if (value.closed) {
+    const { value } = await this.aside.json(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }), { schema: actSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } });
+    if ("closed" in value) {
       this.aside.snapshots.delete(a.targetId);
       return { closed: true };
     }
@@ -525,9 +560,10 @@ export class Core {
     const snap = this.aside.requireSnapshot(a.targetId, a.snapshotId);
     checkUrl(snap.url, this.policy());
     this.markBrowserDispatch(operationId, a.targetId);
-    const { value } = await this.aside.json<{ targetId: string; url: string; title: string; tree: string; epoch?: number | null; executed: number[]; stopped: { index: number; reason: string; matches?: number } | null }>(
+    const { value } = await this.aside.json(
       "connect-to-aside: batch of " + a.steps.length,
       templates.actBatch({ targetId: a.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, steps: a.steps, settleMs: 200 }),
+      { schema: batchSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } },
     );
     this.assertLanded(value.url);
     const { executed, stopped, ...page } = value;
@@ -558,7 +594,7 @@ export class Core {
     try {
       this.requireBrowser("observe");
       await this.assertTabVisible(a.targetId);
-      const { value, images } = await this.aside.json<{ url: string; title: string }>("connect-to-aside: screenshot", templates.screenshot({ targetId: a.targetId, fullPage: a.fullPage ?? false }));
+      const { value, images } = await this.aside.json("connect-to-aside: screenshot", templates.screenshot({ targetId: a.targetId, fullPage: a.fullPage ?? false }), { schema: screenshotSchema, requireImage: true, beforeCall: () => this.requireBrowser("observe") });
       const img = images[0];
       if (!img) throw new BridgeError("BROWSER_NO_IMAGE", "Aside returned no image");
       const artifactId = newId("art");
@@ -602,7 +638,14 @@ export class Core {
     else if (access !== "full") throw new BridgeError("APPROVAL_REQUIRED", "browser access changed during upload preparation; request a new upload for local approval");
     const name = file.path.split("/").pop() ?? "upload.bin";
     this.markBrowserDispatch(operationId, p.targetId);
-    const { value } = await this.aside.json<{ targetId: string; url: string; title: string; tree: string; epoch?: number | null }>("connect-to-aside: upload", templates.upload({ targetId: p.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, ref: p.ref, name, mimeType: "application/octet-stream", base64: bytes.toString("base64") }));
+    const { value } = await this.aside.json("connect-to-aside: upload", templates.upload({ targetId: p.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, ref: p.ref, name, mimeType: "application/octet-stream", base64: bytes.toString("base64") }), { schema: snapshotSchema, beforeCall: () => {
+      this.requireChangesAllowed();
+      const currentAccess = this.requireBrowser("control");
+      this.files.assertReadable(this.project(p.projectId), file.path);
+      checkUrl(snap.url, this.policy());
+      if (approval) this.approvals.verify(approval.id, scopeHash("browser_upload", { ...p, url: snap.url }));
+      else if (currentAccess !== "full") throw new BridgeError("APPROVAL_REQUIRED", "browser access changed before dispatch; request a new upload for local approval");
+    } });
     this.assertLanded(value.url);
     return { uploaded: file.path, ...this.snapshotResult(value) };
   }
@@ -632,7 +675,7 @@ export class Core {
       await this.files.resolve(project, req.saveAs);
       await this.assertTabVisible(req.targetId);
       // iron-laws: ignore[IL-502] saveAs was checked by files.resolve above; the download template only allows the tab's own origin and blocks redirects
-      const { value } = await this.aside.json<{ url: string; contentType: string | null; size: number; base64: string }>("connect-to-aside: download", templates.download({ targetId: req.targetId, url: req.url, maxBytes: 25 * 1024 * 1024 }));
+      const { value } = await this.aside.json("connect-to-aside: download", templates.download({ targetId: req.targetId, url: req.url, maxBytes: 25 * 1024 * 1024 }), { schema: downloadSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); } });
       const saved = await this.writeLocks.run(project.id, () => this.files.createBytes(project, req.saveAs, Buffer.from(value.base64, "base64")));
       return { status: "succeeded", effect: "applied", data: { source: value.url, contentType: value.contentType, ...saved, note: "archives are not extracted or executed" } };
     });

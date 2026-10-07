@@ -21,7 +21,7 @@ beforeEach(() => {
   project = core.config.addProject(workspace, "fixture", "full-write");
   writeFileSync(join(workspace, "upload.bin"), Buffer.from([0, 255, 128]));
   writeFileSync(join(workspace, ".env"), "TEST_SECRET=fixture-only");
-  vi.spyOn(core.aside, "repl").mockResolvedValue({ texts: [`@@CTA@@${JSON.stringify(page)}`], images: [] });
+  vi.spyOn(core.aside, "json").mockResolvedValue({ value: page, images: [] });
   vi.spyOn(core.runner, "start").mockImplementation(() => { throw new BridgeError("TEST_DISPATCH", "unexpected process launch"); });
 });
 
@@ -93,7 +93,7 @@ describe("permissions revoked during asynchronous preparation", () => {
     gate.resume();
     await pending;
     // Then
-    expect(vi.mocked(core.aside.repl).mock.calls.length).toBe(0);
+    expect(vi.mocked(core.aside.json).mock.calls.length).toBe(0);
     expect(core.receipts.get(id(out, "operationId"))).toMatchObject({ status: "failed", effect: "none", error: { code: restriction === "off" ? "PERMISSION_DENIED" : "SENSITIVE_FILE_BLOCKED" } });
   });
 
@@ -112,12 +112,22 @@ describe("permissions revoked during asynchronous preparation", () => {
     gate.resume();
     const out = await pending;
     // Then
-    expect(vi.mocked(core.aside.repl).mock.calls.length).toBe(0);
+    expect(vi.mocked(core.aside.json).mock.calls.length).toBe(0);
     expect(out.structured.status).toBe(readNumber === 1 ? "awaiting_approval" : "failed");
   });
 });
 
 describe("upload file authorization", () => {
+  it("rechecks full access at the dispatch boundary after reconnecting", async () => {
+    core.config.update(cfg => { cfg.browser.access = "full"; });
+    vi.mocked(core.aside.json).mockImplementation(async (_title, _code, options) => {
+      core.config.update(cfg => { cfg.browser.access = "control"; });
+      options?.beforeCall?.();
+      throw new Error("must reject before dispatch");
+    });
+    const out = await upload();
+    expect(out.structured).toMatchObject({ status: "failed", error: { code: "APPROVAL_REQUIRED" } });
+  });
   it.each(["full", "control"] as const)("uploads binary bytes from a read-only project with authorized %s browser access", async (access) => {
     // Given
     core.config.update((cfg) => { cfg.browser.access = access; cfg.projects.forEach((p) => { p.permissions.files = "read"; }); });
@@ -126,7 +136,7 @@ describe("upload file authorization", () => {
     if (access === "control") await approve(out);
     // Then
     expect(core.receipts.get(id(out, "operationId"))).toMatchObject({ status: "succeeded", effect: "applied", result: { uploaded: "upload.bin" } });
-    expect(vi.mocked(core.aside.repl).mock.calls.length).toBe(1);
+    expect(vi.mocked(core.aside.json).mock.calls.length).toBe(1);
     expect(core.aside.snapshots.has(page.targetId)).toBe(true);
   });
 
@@ -141,7 +151,7 @@ describe("upload file authorization", () => {
     // Then
     expect(out.structured).toMatchObject({ status: "failed", effectStatus: "none", error: { code: restriction === "off" ? "PERMISSION_DENIED" : "SENSITIVE_FILE_BLOCKED" } });
     expect(core.approvals.list()).toHaveLength(0);
-    expect(core.aside.repl).not.toHaveBeenCalled();
+    expect(core.aside.json).not.toHaveBeenCalled();
   });
 
   it.each(["off", "sensitive"])("rechecks file access after approval when files become %s", async (restriction) => {
@@ -153,7 +163,7 @@ describe("upload file authorization", () => {
     await approve(out);
     // Then
     expect(core.receipts.get(id(out, "operationId"))).toMatchObject({ status: "failed", effect: "none", error: { code: restriction === "off" ? "PERMISSION_DENIED" : "SENSITIVE_FILE_BLOCKED" } });
-    expect(core.aside.repl).not.toHaveBeenCalled();
+    expect(core.aside.json).not.toHaveBeenCalled();
   });
 });
 
@@ -183,7 +193,7 @@ describe("approval execution authorization", () => {
     // When
     await approve(out);
     // Then
-    expect(core.aside.repl).not.toHaveBeenCalled();
+    expect(core.aside.json).not.toHaveBeenCalled();
     expect(core.receipts.get(id(out, "operationId"))).toMatchObject({ status: "failed", effect: "none" });
   });
 });
@@ -196,12 +206,12 @@ describe("browser dispatch uncertainty", () => {
     const out = await act("page_state");
     // Then
     expect(out.structured).toMatchObject({ status: "failed", effectStatus: "none", error: { code: "CONNECTION_DISABLED" } });
-    expect(core.aside.repl).not.toHaveBeenCalled();
+    expect(core.aside.json).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("records unknown effects and invalidates snapshots after action failure (approval=%s)", async (approved) => {
     // Given
-    vi.mocked(core.aside.repl).mockRejectedValue(new BridgeError("BROWSER_NO_RESULT", "response lost after click"));
+    vi.mocked(core.aside.json).mockRejectedValue(new BridgeError("BROWSER_NO_RESULT", "response lost after click"));
     // When
     const out = await act(approved ? "external_submit" : "page_state");
     if (approved) await approve(out);
@@ -213,7 +223,7 @@ describe("browser dispatch uncertainty", () => {
   it("records unknown effects when upload snapshot fails", async () => {
     // Given
     const out = await upload();
-    vi.mocked(core.aside.repl).mockRejectedValue(new BridgeError("BROWSER_NO_RESULT", "snapshot failed after upload"));
+    vi.mocked(core.aside.json).mockRejectedValue(new BridgeError("BROWSER_NO_RESULT", "snapshot failed after upload"));
     // When
     await approve(out);
     // Then

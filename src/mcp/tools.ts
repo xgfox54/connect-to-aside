@@ -32,13 +32,16 @@ export function buildMcpServer(core: Core): McpServer {
     return server.registerTool(name, config, cb);
   };
   const ro = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
-  const run = async (fn: () => Promise<ToolOutcome> | ToolOutcome): Promise<CallToolResult> => {
-    if (!core.config.get().connectionEnabled) {
-      return toResult(await core.read(() => { throw new BridgeError("CONNECTION_DISABLED", "MCP tool access is disabled in the local admin window; enable it locally to continue"); }));
-    }
-    return toResult(await fn());
+  const run = async (fn: () => Promise<ToolOutcome> | ToolOutcome, browserTool?: string, diagnostic = false): Promise<CallToolResult> => {
+    const invoke = async () => {
+      if (!core.config.get().connectionEnabled) {
+        return toResult(await core.read(() => { throw new BridgeError("CONNECTION_DISABLED", "MCP tool access is disabled in the local admin window; enable it locally to continue"); }));
+      }
+      return toResult(await fn());
+    };
+    return browserTool ? core.browserRequests.track({ tool: browserTool, diagnostic }, invoke) : invoke();
   };
-  const read = (fn: () => Promise<Record<string, unknown>> | Record<string, unknown>) => run(() => core.read(fn));
+  const read = (fn: () => Promise<Record<string, unknown>> | Record<string, unknown>, browserTool?: string, diagnostic = false) => run(() => core.read(fn), browserTool, diagnostic);
 
   register("runtime_status", { title: "Bridge status", description: "Bridge version, connection, browser adapter state, running jobs and pending approvals.", inputSchema: {}, annotations: ro }, () => read(() => core.status()));
 
@@ -150,8 +153,8 @@ export function buildMcpServer(core: Core): McpServer {
   register("operation_status", { title: "Operation status", description: "Look up the stored result of a change by operationId (use after approval or a lost response instead of retrying).", inputSchema: { operationId: z.string() }, annotations: ro }, (a) => read(() => core.operationStatus(a.operationId)));
 
   const browserRo = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
-  register("browser_status", { title: "Browser status", description: "Aside Browser adapter state and browser permission.", inputSchema: {}, annotations: ro }, () => read(() => ({ browser: core.status().browser })));
-  register("browser_tabs", { title: "Browser tabs", description: "Open Aside Browser tabs (targetId, title, url) inside the allowed origins.", inputSchema: {}, annotations: browserRo }, () => read(() => core.browserTabs()));
+  register("browser_status", { title: "Browser status", description: "Cached Aside adapter state by default. probe:true explicitly checks the permitted tab-list path without opening, navigating or changing tabs; it does not guarantee all site actions. Includes recent validated success, failure diagnosis and process-lifetime REPL attempt statistics.", inputSchema: { probe: z.boolean().optional() }, annotations: ro }, (a) => read(() => core.browserStatus(a.probe), "browser_status", a.probe === true));
+  register("browser_tabs", { title: "Browser tabs", description: "Open Aside Browser tabs (targetId, title, url) inside the allowed origins.", inputSchema: {}, annotations: browserRo }, () => read(() => core.browserTabs(), "browser_tabs"));
   register(
     "browser_observe",
     {
@@ -160,7 +163,7 @@ export function buildMcpServer(core: Core): McpServer {
       inputSchema: { targetId: z.string().optional(), url: z.string().optional(), interactive: z.boolean().optional().describe("true (default): interactive elements only"), selector: z.string().optional().describe("CSS selector to narrow the snapshot") },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    (a) => read(() => core.browserObserve(a)),
+    (a) => read(() => core.browserObserve(a), "browser_observe"),
   );
   register(
     "browser_act",
@@ -179,12 +182,12 @@ export function buildMcpServer(core: Core): McpServer {
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    (a) => run(() => core.browserAct(a)),
+    (a) => run(() => core.browserAct(a), "browser_act"),
   );
   register(
     "browser_screenshot",
     { title: "Screenshot", description: "PNG screenshot of a tab returned as an image, also kept as an artifact for artifact_read.", inputSchema: { targetId: z.string(), fullPage: z.boolean().optional() }, annotations: browserRo },
-    (a) => run(() => core.browserScreenshot(a)),
+    (a) => run(() => core.browserScreenshot(a), "browser_screenshot"),
   );
   register(
     "browser_upload",
@@ -194,7 +197,7 @@ export function buildMcpServer(core: Core): McpServer {
       inputSchema: { targetId: z.string(), snapshotId: z.string(), ref: z.string(), projectId, path: z.string().min(1), clientRequestId },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    (a) => run(() => core.browserUpload(a)),
+    (a) => run(() => core.browserUpload(a), "browser_upload"),
   );
   register(
     "browser_download",
@@ -204,7 +207,7 @@ export function buildMcpServer(core: Core): McpServer {
       inputSchema: { targetId: z.string(), url: z.string(), projectId, saveAs: z.string().min(1), clientRequestId },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    (a) => run(() => core.browserDownload(a)),
+    (a) => run(() => core.browserDownload(a), "browser_download"),
   );
   register("artifact_read", { title: "Read artifact", description: "Return a saved screenshot artifact as an image.", inputSchema: { artifactId: z.string() }, annotations: ro }, (a) => run(() => core.artifactRead(a.artifactId)));
 
@@ -310,7 +313,7 @@ export function buildMcpServer(core: Core): McpServer {
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    (a) => run(() => core.browserActBatch(a)),
+    (a) => run(() => core.browserActBatch(a), "browser_act_batch"),
   );
 
   const ordered = [...manifest].sort((x, y) => x.name.localeCompare(y.name));

@@ -140,6 +140,10 @@ export class AdminServer {
         operations: this.core.receipts.recent(40).map((r) => ({ operationId: r.operationId, tool: r.tool, projectId: r.projectId, status: r.status, effect: r.effect, error: r.error, createdAt: r.createdAt })),
       })),
     );
+    api.post("/browser/probe", wrap(async (req) => {
+      z.object({}).strict().parse(req.body);
+      return await this.core.browserStatus(true);
+    }));
     api.post("/startup", wrap((req) => {
       const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
       return this.startup.set(enabled);
