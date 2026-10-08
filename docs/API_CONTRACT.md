@@ -1,4 +1,4 @@
-# API 계약 — 1.2.2
+# API 계약 — 1.2.3
 
 모든 도구 결과는 `structuredContent`에 공통 봉투를 담습니다: `schemaVersion`, `requestId`, `clientRequestId`, `operationId`, `status`(awaiting_approval·running·succeeded·failed·cancelled·unknown), `operationSucceeded`, `effectStatus`(none·applied·partial·unknown), `error{code,message,details?}`, 실행 모드 필드, 도구별 데이터.
 
@@ -35,10 +35,10 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 | browser_observe | | | | ✓ | 스냅샷(snapshotId, ref). url을 주면 새 탭을 엶 |
 | browser_act | | ✓ | | ✓ | 한 동작. 최신 snapshotId와 그 ref만 허용 |
 | browser_act_batch | | ✓ | | ✓ | 최대 25단계(click, dblclick, fill, press, select, check, uncheck, hover, wait). 아래 규칙 참조 |
-| browser_screenshot | ✓ | | | ✓ | PNG 이미지와 artifactId |
+| browser_screenshot | ✓ | | | ✓ | 이미지(PNG, 아주 긴 전체 페이지는 JPEG)와 artifactId. 캡처 중 대상 탭을 창에 띄웠다가 원래 탭으로 돌림. 크기 변화 시 `BROWSER_UNSTABLE` |
 | browser_upload | | ✓ | | ✓ | 프로젝트 파일을 file input에 넣음. control 권한에서는 로컬 승인 |
 | browser_download | | | ✓ | ✓ | 같은 출처 URL을 새 프로젝트 파일로 저장(쿠키 미사용, 리다이렉트 거부) |
-| artifact_read | ✓ | | | | 저장된 스크린샷 |
+| artifact_read | ✓ | | | | 저장된 스크린샷(저장 당시 형식 그대로) |
 
 ## 파일 계약
 
