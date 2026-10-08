@@ -38,6 +38,97 @@ describe("URL network boundaries", () => {
 
 const servers: Server[] = [];
 
+// Models the Aside behavior behind the timeout: an agent tab that is not shown in its window never yields a frame.
+function screenshotHost(options: { denyRead?: boolean; failCapture?: boolean; createdInstead?: boolean; userTab?: boolean; resizeDuringCapture?: boolean } = {}) {
+  let shown = options.userTab === false ? "fixture" : "user-tab";
+  let captures = 0;
+  let width = 1392;
+  let panelOpening = false;
+  const images: Buffer[] = [];
+  const opened: string[] = [];
+  const bytes = Buffer.from("fixture image");
+  const page = {
+    targetId: "fixture", url: () => "https://fixture.test/", title: async () => "fixture",
+    ensureAccess: async () => { if (options.denyRead) throw new Error("read denied"); },
+    evaluate: async () => {
+      const seen = `${width}x910`;
+      if (panelOpening) { panelOpening = false; width = 1392; }
+      return seen;
+    },
+    _sendToTarget: async (method: string, args: { action?: string; targetId?: string }) => {
+      if (method !== "Aside.controlTab" || args.action !== "open" || !args.targetId) throw new Error("unexpected CDP command");
+      opened.push(args.targetId);
+      if (options.createdInstead) return { success: true, action: "open", created: true, targetId: "new-tab" };
+      if (args.targetId === "fixture" && shown !== "fixture") { width = 1912; panelOpening = true; }
+      shown = args.targetId;
+      return { success: true, action: "open", created: false, targetId: args.targetId };
+    },
+    screenshot: async (capture: { fullPage: boolean }) => {
+      captures++;
+      if (shown !== "fixture") throw new Error("page.screenshot: browser CDP command timed out while capturing viewport screenshot");
+      if (capture.fullPage && (panelOpening || width !== 1392)) throw new Error("full-page capture tiled during the side panel resize");
+      if (options.failCapture) throw new Error("capture failed");
+      if (options.resizeDuringCapture) width = 1600;
+      return bytes;
+    },
+  };
+  const run = async (fullPage = false) => {
+    const execution: unknown = runInNewContext(`(async () => { ${templates.screenshot({ targetId: "fixture", fullPage })}; })()`, {
+      attachBrowserTab: async () => undefined, page, sleep: async () => undefined,
+      listBrowserTabs: async () => [{ targetId: "user-tab", url: "https://user.test/", active: shown === "user-tab" }, { targetId: "fixture", url: "https://fixture.test/", active: shown === "fixture" }],
+      display: async (image: Buffer) => { images.push(image); }, console: { log: () => undefined },
+    });
+    await execution;
+  };
+  return { run, images, opened, bytes, shown: () => shown, captures: () => captures, width: () => width };
+}
+
+describe("generated screenshot template", () => {
+  it("captures a background agent tab repeatedly and returns the window to the user's tab", async () => {
+    const host = screenshotHost();
+    await host.run();
+    await host.run(true);
+    expect(host.images).toEqual([host.bytes, host.bytes]);
+    expect(host.opened).toEqual(["fixture", "user-tab", "fixture", "user-tab"]);
+    expect(host.shown()).toBe("user-tab");
+  });
+  it("waits for Aside's side panel to finish resizing the tab before a full-page capture", async () => {
+    const host = screenshotHost();
+    await host.run(true);
+    expect(host.images).toEqual([host.bytes]);
+    expect(host.captures()).toBe(1);
+  });
+  it("reports an unstable capture instead of publishing an image taken while the tab resized", async () => {
+    const host = screenshotHost({ resizeDuringCapture: true });
+    await expect(host.run(true)).rejects.toThrow("CTA_UNSTABLE");
+    expect(host.images).toEqual([]);
+    expect(host.shown()).toBe("user-tab");
+  });
+  it("leaves the tab shown when it was already the active tab", async () => {
+    const host = screenshotHost({ userTab: false });
+    await host.run();
+    expect(host.opened).toEqual(["fixture"]);
+    expect(host.images).toEqual([host.bytes]);
+  });
+  it("returns to the user's tab and publishes nothing when capture fails", async () => {
+    const host = screenshotHost({ failCapture: true });
+    await expect(host.run()).rejects.toThrow("capture failed");
+    expect(host.shown()).toBe("user-tab");
+    expect(host.images).toEqual([]);
+  });
+  it("refuses to capture when Aside shows a different tab than the requested one", async () => {
+    const host = screenshotHost({ createdInstead: true });
+    await expect(host.run()).rejects.toThrow("CTA_TARGET");
+    expect(host.captures()).toBe(0);
+  });
+  it("denies read access before showing the tab or capturing pixels", async () => {
+    const host = screenshotHost({ denyRead: true });
+    await expect(host.run()).rejects.toThrow("read denied");
+    expect(host.opened).toEqual([]);
+    expect(host.captures()).toBe(0);
+  });
+});
+
 async function listen(server: Server): Promise<string> {
   servers.push(server);
   server.listen(0, "127.0.0.1");

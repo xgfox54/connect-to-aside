@@ -47,7 +47,29 @@ export const templates = {
       ${SNAP}`,
     ),
   screenshot: (a: { targetId: string; fullPage: boolean }) =>
-    wrap(a, `${ATTACH} if (typeof pg.bringToFront === "function") await pg.bringToFront(); await display(await pg.screenshot({ fullPage: A.fullPage })); out({ url: pg.url(), title: await pg.title() });`),
+    // Aside opens agent tabs in the background, where the renderer stops producing frames and CDP capture waits until it
+    // times out. Show the tab in its window for the capture, then give the window back to the tab the user had open.
+    wrap(a, `${ATTACH} await pg.ensureAccess("read", pg.url());
+      const previous = (await listBrowserTabs()).find((t) => t.active && t.targetId !== pg.targetId);
+      const shown = await pg._sendToTarget("Aside.controlTab", { action: "open", targetId: pg.targetId, url: pg.url() }, { timeoutMs: 3000 });
+      if (shown?.created !== false || shown.targetId !== pg.targetId) throw new Error("CTA_TARGET: Aside could not show the requested tab");
+      // Showing an agent tab opens Aside's side panel, which narrows the viewport about 100ms later; capturing during
+      // that resize tiles full-page images, so wait until the size has held for 300ms (at most 2s).
+      let size = ""; let steadySince = Date.now(); const settleBy = Date.now() + 2000;
+      while (Date.now() < settleBy) {
+        const now = await pg.evaluate(() => innerWidth + "x" + innerHeight);
+        if (now !== size) { size = now; steadySince = Date.now(); } else if (Date.now() - steadySince >= 300) break;
+        await sleep(50);
+      }
+      let image;
+      try {
+        image = await pg.screenshot({ fullPage: A.fullPage, timeout: 10000 });
+        if (await pg.evaluate(() => innerWidth + "x" + innerHeight) !== size) throw new Error("CTA_UNSTABLE: the tab was resized during the capture; take the screenshot again");
+      } finally {
+        // Returning to the user's tab is best effort; a failure there must not discard or fake the capture result.
+        if (previous) await pg._sendToTarget("Aside.controlTab", { action: "open", targetId: previous.targetId, url: previous.url }, { timeoutMs: 3000 }).catch(() => undefined);
+      }
+      await display(image); out({ url: pg.url(), title: await pg.title() });`),
   /**
    * Several ChatGPT-chosen steps on one stable document. Before each targeted step the ref must match exactly one
    * element; after each step the batch stops if the URL or document changed, so later refs are never used on a new page.

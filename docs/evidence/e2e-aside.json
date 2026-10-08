@@ -1,10 +1,10 @@
 {
   "build": {
     "version": "1.2.2",
-    "sourceSha256": "e584983472cadc6fd892c7c437f25956de96d632b1a9d83b67ae9d752102ece9",
+    "sourceSha256": "04901c6d48da92caca9b87930da07336f6ad263f241a7f5358c3576a13458731",
     "node": "v24.18.0"
   },
-  "at": "2026-10-07T12:27:43.603Z",
+  "at": "2026-10-08T08:47:08.587Z",
   "asideState": {
     "state": "not_started",
     "detail": "browser connection closed",
@@ -16,23 +16,23 @@
       "exec"
     ],
     "replSchemaHash": "777416eb83ba5c7fd452a7972513c120563017f11c7541bdb678703dd64e709e",
-    "checkedAt": "2026-10-07T12:27:03.863Z",
+    "checkedAt": "2026-10-08T08:46:56.783Z",
     "backend": "aside_repl",
-    "lastSuccessAt": "2026-10-07T12:27:43.503Z",
-    "lastFailureAt": "2026-10-07T12:27:42.701Z",
+    "lastSuccessAt": "2026-10-08T08:47:08.501Z",
+    "lastFailureAt": "2026-10-08T08:47:07.846Z",
     "lastError": {
       "code": "STALE_SNAPSHOT",
       "category": "task",
       "message": "The tab changed; observe it again before retrying.",
       "recovery": "Observe the tab again and check the requested target before retrying.",
-      "at": "2026-10-07T12:27:42.701Z",
+      "at": "2026-10-08T08:47:07.846Z",
       "reason": "stale_snapshot"
     },
     "replStats": {
-      "startedAt": "2026-10-07T12:27:02.868Z",
+      "startedAt": "2026-10-08T08:46:55.972Z",
       "attempted": 34,
-      "succeeded": 31,
-      "failed": 3,
+      "succeeded": 32,
+      "failed": 2,
       "inFlight": 0,
       "diagnostic": {
         "attempted": 0,
@@ -42,19 +42,19 @@
       }
     }
   },
-  "elapsedMs": 40723,
+  "elapsedMs": 12601,
   "results": [
     {
       "id": "E12a",
       "name": "browser_tabs lists real Aside tabs",
       "result": "pass",
-      "detail": "visible=3 hidden=0"
+      "detail": "visible=16 hidden=1"
     },
     {
       "id": "E12b",
       "name": "open fixture + snapshot with refs",
       "result": "pass",
-      "detail": "http://127.0.0.1:61891/index.html"
+      "detail": "http://127.0.0.1:47812/index.html"
     },
     {
       "id": "E13a",
@@ -75,19 +75,19 @@
     {
       "id": "E12c",
       "name": "screenshot returned as MCP image + artifact",
-      "result": "fail"
+      "result": "pass",
+      "detail": "art_R2crWVGhLuUf"
     },
     {
       "id": "E12d",
       "name": "artifact_read returns the image",
-      "result": "fail",
-      "detail": "not run: no screenshot was produced"
+      "result": "pass"
     },
     {
       "id": "E16",
       "name": "external_submit waits for local approval",
       "result": "pass",
-      "detail": "apr_LuhXvXFRoGE1"
+      "detail": "apr_C3hWPsZ00Nvy"
     },
     {
       "id": "E16b",
@@ -109,7 +109,7 @@
       "id": "E15b",
       "name": "upload needs approval under control access",
       "result": "pass",
-      "detail": "apr_0fYzZ8WFwOR4"
+      "detail": "apr_hlwXbeSmz6QZ"
     },
     {
       "id": "E15c",
@@ -143,7 +143,7 @@
       "id": "E13c",
       "name": "link navigation within allowed origin",
       "result": "pass",
-      "detail": "http://127.0.0.1:61891/page2.html"
+      "detail": "http://127.0.0.1:47812/page2.html"
     },
     {
       "id": "E12e",

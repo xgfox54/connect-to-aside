@@ -70,7 +70,7 @@ export function parseResponse(value: unknown) {
     if (/\b(?:timed out|timeout(?:error)?)\b/i.test(joined)) throw new BrowserFailure("BROWSER_CALL_FAILED", "timeout", "Aside browser task timed out; completion is uncertain.", true);
     if (/\bCDP\b.*(?:connection|disconnected|closed|unavailable|not ready)/i.test(joined)) throw new BrowserFailure("BROWSER_CALL_FAILED", "connection", "Aside browser connection is unavailable.", true);
     const permission = /permission|access denied|not allowed|forbidden/i.test(joined) || tag === "CROSS_ORIGIN";
-    const code = tag && ["TARGET", "ACTION", "CROSS_ORIGIN", "REDIRECT", "HTTP", "TOO_LARGE"].includes(tag) ? `BROWSER_${tag}` : "BROWSER_SCRIPT_ERROR";
+    const code = tag && ["TARGET", "ACTION", "CROSS_ORIGIN", "REDIRECT", "HTTP", "TOO_LARGE", "UNSTABLE"].includes(tag) ? `BROWSER_${tag}` : "BROWSER_SCRIPT_ERROR";
     throw new BrowserFailure(code, permission ? "permission" : "task", "Aside could not complete the requested browser task.");
   }
   return { texts, images };

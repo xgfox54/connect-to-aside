@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Screenshot lifecycle fixture</title>
+  <style>
+    body { margin: 0; font: 28px sans-serif; }
+    section { height: 1100px; padding: 24px; box-sizing: border-box; }
+    #top { background: #d8efff; }
+    #bottom { background: #ffe6d8; }
+    button, button:focus, button:focus-visible, button:hover, button:active { appearance: none; outline: none; border: 1px solid #555; background: #eee; color: #000; font: 16px sans-serif; }
+  </style>
+</head>
+<body>
+  <section id="top"><h1>TOP</h1><button onclick="document.getElementById('counter').textContent = ++window.clicks">Increment</button><p id="counter">0</p></section>
+  <section id="bottom"><h1>BOTTOM</h1><a href="#top">Back to top</a></section>
+  <script>window.clicks = 0;</script>
+</body>
+</html>

@@ -232,6 +232,25 @@ describe("browser dispatch uncertainty", () => {
   });
 });
 
+describe("screenshot artifacts", () => {
+  it("returns a JPEG artifact with the JPEG type Aside produced for a tall capture", async () => {
+    // Given Aside re-encoded a full-page capture as JPEG
+    core.config.update((cfg) => { cfg.browser.access = "control"; cfg.browser.allowedOrigins = ["https://example.com"]; });
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
+    vi.mocked(core.aside.json)
+      .mockResolvedValueOnce({ value: [{ targetId: page.targetId, title: page.title, url: page.url }], images: [] })
+      .mockResolvedValueOnce({ value: { url: page.url, title: page.title }, images: [{ data: jpeg, mimeType: "image/jpeg" }] });
+    // When the screenshot is stored and read back
+    const shot = await core.browserScreenshot({ targetId: page.targetId, fullPage: true });
+    const artifactId = id(shot, "artifactId");
+    const read = core.artifactRead(artifactId);
+    // Then the read keeps the original bytes and reports their real type
+    expect(shot.structured).toMatchObject({ status: "succeeded", mimeType: "image/jpeg" });
+    expect(read.structured).toMatchObject({ status: "succeeded", artifactId, mimeType: "image/jpeg" });
+    expect(read.images).toEqual([{ data: jpeg, mimeType: "image/jpeg" }]);
+  });
+});
+
 describe("startup approval reconciliation", () => {
   it.each<ApprovalState | "missing">(["expired", "denied", "cancelled", "approved", "missing", "pending"])("reconciles awaiting receipts when the stored approval is %s", async (state) => {
     // Given

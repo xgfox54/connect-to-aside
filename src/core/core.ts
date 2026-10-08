@@ -80,6 +80,7 @@ export interface ToolManifest {
 
 const PACKAGE_RUNNERS = /^(npm|npx|pnpm|yarn|bun|node)(\.cmd|\.exe)?$/i;
 const MAX_TREE = 80_000;
+const ARTIFACT_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 function patchUndo(projectId: string, d: { path: string; previousSha256: string; sha256: string; changed: boolean; backupPath: string | null }): UndoRecord[] {
   return d.changed && d.backupPath ? [{ kind: "replaced", projectId, path: d.path, backup: d.backupPath, beforeSha256: d.previousSha256, afterSha256: d.sha256 }] : [];
@@ -599,7 +600,8 @@ export class Core {
       if (!img) throw new BridgeError("BROWSER_NO_IMAGE", "Aside returned no image");
       const artifactId = newId("art");
       mkdirSync(dataPath("artifacts"), { recursive: true });
-      writeFileSync(dataPath("artifacts", `${artifactId}.png`), Buffer.from(img.data, "base64"));
+      // Aside re-encodes tall captures as JPEG, so the stored extension follows the format it actually returned.
+      writeFileSync(dataPath("artifacts", `${artifactId}.${ARTIFACT_EXT[img.mimeType] ?? "png"}`), Buffer.from(img.data, "base64"));
       return { structured: this.envelope(started, { status: "succeeded", effect: "none", data: { ...value, artifactId, mimeType: img.mimeType, imageReturned: true } }), images: [img] };
     } catch (err) {
       return { structured: this.envelope(started, { status: "failed", effect: "none", error: errorInfo(err) }), isError: true };
@@ -838,10 +840,12 @@ export class Core {
 
   artifactRead(artifactId: string): ToolOutcome {
     const started = Date.now();
-    const file = dataPath("artifacts", `${artifactId}.png`);
-    if (!/^art_[A-Za-z0-9_-]{8,}$/.test(artifactId) || !existsSync(file)) {
+    const stored = /^art_[A-Za-z0-9_-]{8,}$/.test(artifactId)
+      ? Object.entries(ARTIFACT_EXT).map(([mimeType, ext]) => ({ mimeType, file: dataPath("artifacts", `${artifactId}.${ext}`) })).find((a) => existsSync(a.file))
+      : undefined;
+    if (!stored) {
       return { structured: this.envelope(started, { status: "failed", effect: "none", error: { code: "ARTIFACT_NOT_FOUND", message: "artifact expired or unknown" } }), isError: true };
     }
-    return { structured: this.envelope(started, { status: "succeeded", effect: "none", data: { artifactId, mimeType: "image/png" } }), images: [{ data: readFileSync(file).toString("base64"), mimeType: "image/png" }] };
+    return { structured: this.envelope(started, { status: "succeeded", effect: "none", data: { artifactId, mimeType: stored.mimeType } }), images: [{ data: readFileSync(stored.file).toString("base64"), mimeType: stored.mimeType }] };
   }
 }

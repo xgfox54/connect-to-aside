@@ -186,7 +186,7 @@ export function buildMcpServer(core: Core): McpServer {
   );
   register(
     "browser_screenshot",
-    { title: "Screenshot", description: "PNG screenshot of a tab returned as an image, also kept as an artifact for artifact_read.", inputSchema: { targetId: z.string(), fullPage: z.boolean().optional() }, annotations: browserRo },
+    { title: "Screenshot", description: "Screenshot of a tab returned as an image (PNG; tall full-page captures may come back as JPEG), also kept as an artifact for artifact_read. The tab is shown in its window during the capture.", inputSchema: { targetId: z.string(), fullPage: z.boolean().optional() }, annotations: browserRo },
     (a) => run(() => core.browserScreenshot(a), "browser_screenshot"),
   );
   register(
