@@ -15,8 +15,9 @@ section{background:var(--surface);border:1px solid var(--line);border-radius:10p
 #projects th:first-child,#projects td:first-child{min-width:110px}
 table{width:100%;min-width:680px;border-collapse:collapse;font-size:14px}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
 button{font:inherit;white-space:nowrap;border-radius:7px;border:1px solid var(--blue);background:var(--field);color:var(--blue);padding:5px 12px;cursor:pointer}
-button.primary{background:var(--blue);color:var(--primary-ink)}button.danger{border-color:var(--danger);color:var(--danger)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
-input,select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}input::placeholder{color:var(--muted)}
+button.primary{background:var(--blue);color:var(--primary-ink)}button.danger{border-color:var(--danger);color:var(--danger)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
+input,select,textarea{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}input::placeholder,textarea::placeholder{color:var(--muted)}
+#localAddressField{width:100%}#bAddresses{display:block;width:100%;resize:vertical}
 code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.muted{color:var(--muted);font-size:13px}.code{font:700 22px Consolas,monospace;letter-spacing:3px;color:var(--blue)}.nowrap{white-space:nowrap}
 button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-width:100%}#projects,#approvals,#ops,#oauth{overflow-x:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--muted)}#msg{min-height:1.5em}
@@ -46,9 +47,12 @@ button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-wid
 <button class="primary">폴더 등록</button></form><p class="muted">‘비밀번호·키 파일’은 로그인 정보나 API 키 등이 담길 수 있는 파일입니다. 따로 허용하지 않으면 읽기·변경·업로드를 차단합니다. ‘1시간 확인 생략’은 명령 실행 전 확인만 잠시 생략하며, 시간이 끝나면 다시 내 확인을 받습니다.</p></section>
 <section aria-labelledby="h-br"><h2 id="h-br">ChatGPT의 Aside 브라우저 사용</h2><p class="muted">Aside 브라우저에서 페이지를 읽고 버튼을 누르는 일을 허용합니다. ‘전송’은 글 게시나 양식 제출, ‘업로드’는 사이트에 파일 올리기를 뜻합니다.</p><form id="brForm" class="row">
 <label>허용 범위 <select id="bAccess"><option value="off">사용 안 함</option><option value="observe">페이지 내용 보기만</option><option value="control">조작 허용 (전송·업로드 확인)</option><option value="full">전송·파일 올리기까지 바로 실행</option></select></label>
-<label>접속을 허용할 사이트 주소 <input id="bOrigins" size="30" placeholder="https://example.com" aria-describedby="siteHelp"></label><label>이 PC의 웹페이지 번호 <input id="bPorts" size="14" placeholder="3000,8080" aria-describedby="portHelp"></label><button class="primary">설정 저장</button></form>
+<label>접속을 허용할 사이트 주소 <input id="bOrigins" size="30" placeholder="https://example.com" aria-describedby="siteHelp"></label>
+<label id="localAddressField">이 PC의 접근 허용 주소 목록 <textarea id="bAddresses" rows="3" placeholder="http://127.0.0.1:10100" aria-describedby="portHelp" spellcheck="false"></textarea></label>
+<button id="addOpenCodex" type="button">OpenCodex 주소 추가</button><button id="browserSave" type="submit" class="primary">설정 저장</button><span id="browserSaveState" class="muted" role="status" aria-live="polite"></span></form>
 <p class="muted" id="siteHelp">사이트 주소는 https://example.com처럼 주소 앞부분만 넣으세요. /로 시작하는 뒷부분은 빼고, 여러 주소는 쉼표로 구분합니다. *를 넣으면 모든 외부 사이트를 허용합니다.</p>
-<p class="muted" id="portHelp">이 PC에서 띄운 웹페이지 주소가 http://localhost:3000이면 3000을 넣으세요. 여러 번호는 쉼표로 구분합니다. 이 설정 관리 페이지는 접근할 수 없습니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. <span class="nowrap">‘조작 허용’은</span> 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
+<p class="muted" id="portHelp">한 줄에 주소 하나씩 입력한 뒤 ‘설정 저장’을 누르세요. OpenCodex는 ‘OpenCodex 주소 추가’를 누르면 http://127.0.0.1:10100이 목록에 들어갑니다. 기존처럼 10100 같은 번호만 입력하거나 쉼표로 구분해도 됩니다. 저장하면 같은 번호를 쓰는 localhost·127.0.0.1 등의 이 PC 주소를 허용합니다. 목록에서 주소를 지우고 저장하면 해당 번호의 접근을 차단합니다. Connect to Aside 자체의 관리·연결 주소는 허용할 수 없습니다.</p>
+<p class="muted">페이지를 읽으려면 주소를 허용하고 해당 프로그램도 실행해야 합니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. <span class="nowrap">‘조작 허용’은</span> 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
 <p class="muted" id="bDetail"></p>
 <div class="row"><button id="browserProbe" type="button" disabled aria-describedby="probeHelp">브라우저 연결 점검</button><span id="probeState" class="pill" role="status" aria-live="polite">아직 점검하지 않음</span></div>
 <p class="muted" id="probeHelp">허용된 탭 목록만 조회합니다. 탭을 열거나 이동·새로고침·클릭·입력하지 않습니다. 성공해도 모든 사이트의 로그인이나 조작 가능 여부를 보장하지 않습니다.</p>
@@ -87,7 +91,7 @@ const projectName = (s, id) => s.projects.find((p) => p.id === id)?.name || id |
 const kindLabel = { command: "명령 실행", browser_submit: "브라우저 전송", browser_batch: "브라우저 여러 단계 조작", browser_upload: "파일 업로드", file_delete_permanent: "파일 영구 삭제" };
 const approvalSummary = (a) => { const d = a.display; if (a.kind === "command") return "실행할 명령: " + (Array.isArray(d.command) ? d.command.join(" ") : d.command) + " / 작업 위치: " + (d.cwd || "."); if (a.kind === "file_delete_permanent") return "영구 삭제할 파일·폴더: " + (d.delete || []).map((x) => x.path).join(", ") + " (복구할 수 없습니다)"; return "대상: " + (d.page || d.path || "아래 세부 내용 확인"); };
 const fullCell = (p) => p.permissions.commandsFullUntil ? "<br><span class='pill warn'>확인 생략 남은 시간 " + left(p.permissions.commandsFullUntil) + "</span> <button data-full='" + p.id + "' data-min='0'>다시 내 확인 받기</button>" : p.permissions.commands === "full" || p.permissions.commands === "off" ? "" : "<br><button data-full='" + p.id + "' data-min='60' title='60분 동안 이 폴더에 요청한 명령을 내 확인 없이 실행합니다. 끝나면 다시 내 확인을 받습니다.'>1시간 확인 생략</button>";
-let busy = false, startupDirty = false, updateDirty = false;
+let busy = false, startupDirty = false, updateDirty = false, browserDirty = false;
 const browserTime = (iso) => iso ? new Date(iso).toLocaleString() : "기록 없음";
 const browserCounts = (c) => "시도 " + c.attempted + " · 성공 " + c.succeeded + " · 실패 " + c.failed + " · 진행 중 " + c.inFlight;
 const diagnosisText = (e) => { if (!e) return ""; const d = e.details || e; return "오류 코드 " + e.code + (d.category ? " / " + d.category : "") + " · " + e.message + (d.recovery ? " · 복구 안내: " + d.recovery : ""); };
@@ -158,7 +162,7 @@ async function refresh() {
   const ap = s.approvals.filter((a) => a.status === "pending");
   $("approvals").innerHTML = ap.length ? "<table><tr><th>작업</th><th>내용</th><th>작업 폴더</th><th>남은 시간</th><th></th></tr>" + ap.map((a) => "<tr><td>" + esc(kindLabel[a.kind] || "작업 확인") + "</td><td>" + esc(approvalSummary(a)) + "<details><summary>실행할 내용 자세히 보기</summary><code>" + esc(JSON.stringify(a.display)) + "</code></details></td><td>" + esc(projectName(s, a.projectId)) + "</td><td>" + left(a.expiresAt) + "</td><td class='row'><button class='primary' data-appr='" + a.id + "' data-d='approved'>허용</button><button class='danger' data-appr='" + a.id + "' data-d='denied'>거절</button></td></tr>").join("") + "</table>" : "<p class='empty'>내 확인을 기다리는 작업이 없습니다.</p>";
   $("projects").innerHTML = s.projects.length ? "<table><tr><th>폴더 이름</th><th>폴더 위치</th><th>파일 사용</th><th>명령 실행</th><th>비밀번호·키 파일</th><th></th></tr>" + s.projects.map((p) => "<tr><td>" + esc(p.name) + "<br><code>" + esc(p.id) + "</code></td><td class='mono'>" + esc(p.root) + "</td><td><select aria-label='파일 사용 범위' data-proj='" + p.id + "' data-k='files'>" + ["off", "read", "write"].map((v) => "<option value='" + v + "'" + (p.permissions.files === v ? " selected" : "") + ">" + permLabel.files[v] + "</option>").join("") + "</select></td><td><select aria-label='명령 실행 범위' data-proj='" + p.id + "' data-k='commands'>" + ["off", "approve", "full"].map((v) => "<option value='" + v + "'" + (p.permissions.commands === v ? " selected" : "") + ">" + permLabel.commands[v] + "</option>").join("") + "</select>" + fullCell(p) + "</td><td><select aria-label='비밀번호·키 파일 사용' data-proj='" + p.id + "' data-k='allowSensitiveFiles'><option value='false'" + (!p.permissions.allowSensitiveFiles ? " selected" : "") + ">차단</option><option value='true'" + (p.permissions.allowSensitiveFiles ? " selected" : "") + ">허용</option></select></td><td><button class='danger' data-del='" + p.id + "'>등록 해제</button></td></tr>").join("") + "</table>" : "<p class='empty'>등록된 작업 폴더가 없습니다.</p>";
-  if (document.activeElement?.closest("#brForm") == null) { $("bAccess").value = s.browserConfig.access; $("bOrigins").value = s.browserConfig.allowedOrigins.join(","); $("bPorts").value = s.browserConfig.allowedLoopbackPorts.join(","); }
+  if (!browserDirty && document.activeElement?.closest("#brForm") == null) { $("bAccess").value = s.browserConfig.access; $("bOrigins").value = s.browserConfig.allowedOrigins.join(","); $("bAddresses").value = s.browserConfig.allowedLoopbackPorts.map((port) => "http://127.0.0.1:" + port).join("\n"); }
   renderBrowserDiagnostics(s);
   $("ops").innerHTML = s.operations.length ? "<table><tr><th>시간</th><th>작업</th><th>작업 폴더</th><th>처리 결과</th><th>실제 변경</th></tr>" + s.operations.map((o) => "<tr><td>" + esc(new Date(o.createdAt).toLocaleString()) + "</td><td title='" + esc(o.tool) + "'>" + esc(toolLabel[o.tool] || "기타 작업") + "</td><td>" + esc(projectName(s, o.projectId)) + "</td><td>" + esc(statusLabel[o.status] || "결과 확인 필요") + (o.error ? " <span class='muted'>문제 코드: " + esc(o.error.code) + "</span>" : "") + "</td><td>" + esc(effectLabel[o.effect] || "변경 여부 확인 필요") + "</td></tr>").join("") + "</table>" : "<p class='empty'>아직 기록된 작업이 없습니다.</p>";
   window.scrollTo(0, y);
@@ -206,7 +210,23 @@ $("updateEnabled").addEventListener("change", () => { updateDirty = true; $("upd
 $("updateForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("updateSave").disabled = $("updateEnabled").disabled = true; try { const r = await api("auto-update", "POST", { enabled: $("updateEnabled").checked }); updateDirty = false; say(r.enabled ? "자동 업데이트를 켰습니다. 잠시 뒤 새 버전을 확인합니다." : "자동 업데이트를 껐습니다. 새 버전은 GitLab 릴리스에서 직접 받아 설치하세요."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("startupForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("startupSave").disabled = $("startupEnabled").disabled = true; try { const r = await api("startup", "POST", { enabled: $("startupEnabled").checked }); startupDirty = false; say(r.enabled ? "Windows에 로그인할 때 자동으로 실행하도록 저장했습니다." : "Windows 자동 실행을 껐습니다. 지금 실행 중인 프로그램은 계속 켜져 있습니다."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("addForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("projects", "POST", { root: $("root").value, name: $("pname").value, preset: $("preset").value }); $("root").value = ""; $("pname").value = ""; say("작업 폴더를 등록했습니다."); } catch (err) { say(err.message, true); } refresh(); });
-$("brForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("browser", "POST", { access: $("bAccess").value, allowedOrigins: $("bOrigins").value.split(",").map((x) => x.trim()).filter(Boolean), allowedLoopbackPorts: $("bPorts").value.split(",").map((x) => Number(x.trim())).filter((n) => n > 0) }); say("브라우저 설정을 저장했습니다."); } catch (err) { say(err.message, true); } refresh(); });
+function browserEdited() { browserDirty = true; $("browserSaveState").textContent = "저장을 눌러 적용하세요"; }
+$("brForm").addEventListener("input", browserEdited);
+$("brForm").addEventListener("change", browserEdited);
+$("addOpenCodex").addEventListener("click", () => {
+  const addresses = $("bAddresses").value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+  if (!addresses.some((address) => { try { return Number(new URL(address).port) === 10100; } catch { return address === "10100"; } })) addresses.push("http://127.0.0.1:10100");
+  $("bAddresses").value = addresses.join("\n"); browserEdited(); $("bAddresses").focus();
+});
+$("brForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (busy) return; busy = true;
+  const fields = Array.from($("brForm").querySelectorAll("input,select,textarea,button")); fields.forEach((field) => { field.disabled = true; });
+  try {
+    await api("browser", "POST", { access: $("bAccess").value, allowedOrigins: $("bOrigins").value.split(",").map((x) => x.trim()).filter(Boolean), allowedLoopbackAddresses: $("bAddresses").value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean) });
+    browserDirty = false; $("browserSaveState").textContent = "저장됨"; say("브라우저 설정을 저장했습니다. 새 주소 목록을 적용했습니다.");
+  } catch (err) { $("browserSaveState").textContent = "주소를 확인한 뒤 다시 저장하세요"; say(err.message, true); }
+  finally { fields.forEach((field) => { field.disabled = false; }); busy = false; refresh(); }
+});
 refresh(); setInterval(refresh, 3000);
 </script></body></html>`;
 

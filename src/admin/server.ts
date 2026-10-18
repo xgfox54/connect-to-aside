@@ -11,6 +11,7 @@ import { BridgeError, errorInfo, safeEqual } from "../core/util.js";
 import type { LocalApprovalOAuth } from "../security/oauth.js";
 import { ADMIN_PAGE } from "./page.js";
 import { ICON_PNG } from "./icon.js";
+import { localAddressPorts } from "./localAddresses.js";
 import { WindowsStartup } from "./startup.js";
 import { VERSION } from "../core/version.js";
 import { autoUpdateSupported, readUpdateState, setAutoUpdate, updateStateProblem } from "../update/autoUpdate.js";
@@ -212,6 +213,7 @@ export class AdminServer {
           if (["off", "observe", "control", "full"].includes(b.access)) c.browser.access = b.access as BrowserAccess;
           if (Array.isArray(b.allowedOrigins)) c.browser.allowedOrigins = b.allowedOrigins.map(String).filter((o: string) => o === "*" || /^https?:\/\/[^/]+$/.test(o));
           if (Array.isArray(b.allowedLoopbackPorts)) c.browser.allowedLoopbackPorts = b.allowedLoopbackPorts.map(Number).filter((n: number) => Number.isInteger(n) && n > 0 && n < 65536);
+          if (b.allowedLoopbackAddresses !== undefined) c.browser.allowedLoopbackPorts = localAddressPorts(b.allowedLoopbackAddresses, [c.http.port, c.http.adminPort, this.port]);
         }).browser;
       }),
     );
