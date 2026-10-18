@@ -25,7 +25,9 @@ export const counters = (): CallCounters => ({ attempted: 0, succeeded: 0, faile
 export class BrowserFailure extends BridgeError {
   readonly diagnostic: BrowserDiagnostic;
   constructor(code: string, category: ErrorCategory, message: string, readonly keepConnection = false) {
-    const recovery = ["connection", "connection_closed", "timeout"].includes(category)
+    const recovery = code === "BROWSER_NOT_RUNNING"
+      ? "이 PC에서 Aside Browser를 실행한 뒤 ‘브라우저 연결 점검’을 누르세요."
+      : ["connection", "connection_closed", "timeout"].includes(category)
       ? "Check the operation result before repeating a mutation; the next request reconnects."
       : category === "task" ? "Observe the tab again and check the requested target before retrying."
       : "Check browser permissions and compatibility, then run an explicit connection probe.";
@@ -64,6 +66,7 @@ export function parseResponse(value: unknown) {
   const joined = texts.join("\n");
   if (parsed.data.isError || /CTA_[A-Z_]+:/.test(joined) && !joined.includes("@@CTA@@")) {
     const tag = joined.match(/CTA_([A-Z_]+):/)?.[1];
+    if (/\bAside(?: Browser)? (?:isn't|is not) running\b/i.test(joined)) throw new BrowserFailure("BROWSER_NOT_RUNNING", "connection", "Aside Browser가 실행 중이지 않습니다.");
     if (tag === "STALE") throw new BrowserFailure("STALE_SNAPSHOT", "task", "The tab changed; observe it again before retrying.");
     if (/\b(?:no (?:such )?(?:page|tab)|(?:page|tab).*(?:not found|does not exist|closed))\b/i.test(joined)) throw new BrowserFailure("BROWSER_TAB_NOT_FOUND", "task", "The requested browser tab is unavailable.");
     if (/\b(?:element|locator|selector).*(?:not found|no match|resolved to 0)/i.test(joined)) throw new BrowserFailure("BROWSER_ELEMENT_NOT_FOUND", "task", "The requested browser element was not found.");

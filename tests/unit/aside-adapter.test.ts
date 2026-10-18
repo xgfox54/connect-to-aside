@@ -39,6 +39,27 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 describe("Aside adapter using SDK wire transport", () => {
+  it.each([
+    "Failed to request daemon auth challenge: fetch failed\nAside isn't running on this machine.\nprivate-payload",
+    "Aside Browser is not running on this PC. private-payload",
+  ])("reports a stopped Aside browser and reconnects after it starts: %s", async (output) => {
+    let responses = 0;
+    const { adapter, clients } = fixture(async () => ++responses === 1 ? { ...text(output), isError: true } : text("@@CTA@@[]"));
+    await expect(adapter.json("tabs", "fixed-template", { schema: tabsSchema })).rejects.toMatchObject({
+      code: "BROWSER_NOT_RUNNING", details: { category: "connection", recovery: expect.stringContaining("Aside Browser") },
+    });
+    expect(adapter.state.state).toBe("degraded");
+    expect(JSON.stringify(adapter.state.lastError)).not.toContain("private-payload");
+    expect(adapter.state.lastError?.recovery).not.toContain("operation result");
+    await adapter.json("tabs after browser start", "fixed-template", { schema: tabsSchema });
+    expect(clients).toHaveLength(2);
+    expect(adapter.state.state).toBe("ready");
+  });
+  it("does not treat a successful page title about a stopped browser as a connection failure", async () => {
+    const tabs = [{ targetId: "fixture", title: "Aside isn't running on this machine.", url: "https://fixture.test/", active: true }];
+    const { adapter } = fixture(async () => text("@@CTA@@" + JSON.stringify(tabs)));
+    expect((await adapter.json("tabs", "fixed-template", { schema: tabsSchema })).value).toEqual(tabs);
+  });
   it.each([["Page.captureScreenshot timed out; private payload", "timeout"], ["CDP connection not ready; private payload", "connection"]])("classifies browser backend failure without exposing output: %s", async (output, category) => {
     let responses = 0;
     const { adapter, calls, clients } = fixture(async () => ++responses === 1 ? { ...text(output), isError: true } : text("@@CTA@@[]"));
