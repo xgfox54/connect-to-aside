@@ -11,7 +11,7 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-1.2.3.exe` 실행
+1. `connect-to-aside-setup-1.2.4.exe` 실행
 2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
 3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
 4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
@@ -32,6 +32,14 @@ ChatGPT가 Aside 브라우저를 다루게 하려면 아래 설정이 필요합�
 3. 같은 화면의 **Skill & MCP**에서 **Enable Aside MCP server**를 켭니다.
 
 같은 화면의 **Aside Skills(Add skill to…)**는 Codex나 Claude Code 같은 코딩 도구에 Aside 사용법을 설치하는 기능입니다. Connect to Aside는 스킬을 쓰지 않으므로 켜지 않아도 됩니다.
+
+브라우저 조회 중에는 Aside Browser 본체도 켜 두어야 합니다. 브라우저가 꺼져 있으면 `BROWSER_NOT_RUNNING`이 표시됩니다. Aside Browser를 실행한 뒤 관리 페이지에서 **브라우저 연결 점검**을 누르세요.
+
+### 이 PC의 웹페이지 접근 허용
+
+관리 페이지의 **ChatGPT의 Aside 브라우저 사용**에서 **이 PC의 접근 허용 주소 목록**에 주소를 한 줄씩 입력하고 **설정 저장**을 누릅니다. OpenCodex는 **OpenCodex 주소 추가** 버튼을 누르면 `http://127.0.0.1:10100`이 입력됩니다. 해당 프로그램도 실행 중이어야 합니다.
+
+주소를 지우고 저장하면 해당 번호의 접근 허용을 해제합니다. 같은 번호를 쓰는 localhost·127.0.0.1 등의 이 PC 주소에 함께 적용되며 경로별 권한은 제공하지 않습니다. Connect to Aside 자체의 관리·MCP 주소는 계속 차단합니다.
 
 ### 연결 상태 FAQ (1.2.2)
 
