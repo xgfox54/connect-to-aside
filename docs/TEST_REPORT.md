@@ -1,3 +1,22 @@
+# v1.2.6 배포 전 검증
+
+| 검사 | 상태 | 근거 |
+|---|---|---|
+| 버전 일치 | pass | package.json, package-lock.json, src/core/version.ts 모두 1.2.6 |
+| 빌드·회귀 테스트 | pass | TypeScript 빌드 및 단위·통합 테스트 236/236. 신규: repl 형식 판정 11건, CLI 경로 해석 6건, 어댑터의 선택 항목 허용·수동 승인·프로필 인자·재연결 |
+| 수정 전 실패 재현 | pass | 1.2.5 코드로 실제 Aside 시험 실행 시 첫 단계에서 `Aside repl schema is not verified`로 중단 |
+| 실제 Aside 브라우저 시험 | pass | Aside CLI 1.26.1023.1115, Aside Browser 1.0.1022.1에서 26/26. 일반 실행과 Redirection Guard 적용 실행 모두 통과. CLI 실행 경로 `current_link`, repl 형식 `verified`, 추가 선택 항목 `profile_id` |
+| stdio MCP | pass | 기존 시험 11/11 |
+| Windows 프로그램 | pass | 트레이 분류·화면 상태, 이동 설치·설정 유지 시험 통과 |
+| 관리 페이지 | pass | 격리 데이터로 실행. 브라우저 연결 점검 후 CLI 버전·실행 경로·형식 판정·프로필 표시 확인. 375px 폭 가로 넘침 없음 |
+| Redirection Guard 재현 | pass | 보호 정책을 켠 시험 실행기에서 `current\aside.exe` 확인 실패, 대상 버전 폴더 경로 확인 성공. 대상 경로의 `aside mcp`로 도구 목록과 repl 탭 조회 성공 |
+| 재시작 방식 비교 | pass | 보호 정책이 적용된 프로세스에서 직접 실행 0x1, WMI 실행 0x1, 작업 스케줄러 실행 0x0. 작업 스케줄러 실행은 보통 우선순위, 인자 전달, 작업 삭제 후에도 실행 유지 확인 |
+| 데스크탑 설치 | pass | 1.2.5에서 자동 업데이트와 같은 옵션(/VERYSILENT /UPDATEHIDDEN)으로 설치. 트레이 앱이 `--startup --relaunched`로 다시 시작되고 앱·터널·브리지 프로세스 보호 정책 0x0. 남은 작업·임시 파일 없음. 설정 파일 해시 유지 |
+| 설치 후 실제 사용 | pass | ChatGPT에서 runtime_status 1.2.6, browser_status 명시적 점검 성공(탭 1개). 브리지 명령에서 Aside CLI 정션 경로 읽기 성공 |
+| 다른 브라우저 프로필 실사용 | not-run | 이 PC의 Aside 프로필이 1개뿐임. `--profile` 인자 전달과 설정 변경 시 재연결은 단위 테스트로 확인 |
+
+---
+
 # v1.2.4 배포 전 검증
 
 | 검사 | 상태 | 근거 |

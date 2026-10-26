@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.6 — 2026-10-26
+
+- Aside CLI 1.26.1023 호환. `repl` 입력 형식 검사를 해시 일치 방식에서 항목 확인 방식으로 변경. `title`·`code` 문자열 항목과 필수 항목 목록이 그대로이면 새 선택 항목(`profile_id` 등)이 추가돼도 연결. 새 필수 항목이 생기거나 `title`·`code`의 형식이 바뀌면 기존처럼 `BROWSER_BLOCKED`로 차단. `accept-schema` 수동 승인 유지.
+- 설치·자동 업데이트 직후 브라우저 연결이 `BROWSER_UNAVAILABLE`(Aside CLI를 찾을 수 없음)로 실패하던 문제 수정. 설치 프로그램이 앱을 다시 실행할 때 Windows Redirection Guard가 하위 프로세스에 적용되어, 브리지가 Aside CLI `current` 정션의 대상 폴더를 열지 못한 것이 원인.
+  - 브리지가 `current` 정션의 대상 폴더를 읽어 실제 버전 폴더의 `aside.exe`를 실행. 정션을 읽지 못하면 `current` 폴더, 그다음 설치된 최신 버전 폴더 사용.
+  - 트레이 앱이 Redirection Guard가 적용된 상태로 시작되면 일회용 작업 스케줄러 작업으로 보호 정책 없는 새 프로세스를 한 번 실행하고, 새 프로세스 실행을 확인한 뒤 종료. 작업과 임시 파일은 실행 직후 삭제. 직접 실행과 WMI 실행은 보호 정책이 그대로 전달되어 사용하지 않음. 재시작에 실패하면 기존 프로세스가 계속 실행. ChatGPT가 실행하는 명령도 일반 사용자가 만든 정션(pnpm `node_modules` 등)을 정상 사용.
+- Aside 브라우저 프로필 선택 추가. `connect-to-aside.cmd browser set --profile <프로필 ID>`로 지정, `--profile default`로 해제. 프로필 ID는 `aside host profiles`로 확인. 설정 변경 후 다음 브라우저 요청에서 새 프로필로 다시 연결. `--account`는 `default`, `u0`, `u0:<프로필 ID>` 형식만 허용.
+- 관리 페이지의 **브라우저 실행 통계와 진단 정보**에 Aside CLI 버전, 실행 경로 종류, repl 입력 형식 판정, 사용 중인 프로필 표시.
+- `browser_status`·`runtime_status`의 브라우저 상태에 `cliResolvedVia`, `profile`, `replCompatibility`, `replOptionalFields` 항목 추가.
+
 ## 1.2.5 — 2026-10-22
 
 - 보안 업데이트. 기능 변경 없음.

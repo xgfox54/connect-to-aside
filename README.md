@@ -11,7 +11,7 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-1.2.5.exe` 실행
+1. `connect-to-aside-setup-1.2.6.exe` 실행
 2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
 3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
 4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
@@ -34,6 +34,12 @@ ChatGPT가 Aside 브라우저를 다루게 하려면 아래 설정이 필요합�
 같은 화면의 **Aside Skills(Add skill to…)**는 Codex나 Claude Code 같은 코딩 도구에 Aside 사용법을 설치하는 기능입니다. Connect to Aside는 스킬을 쓰지 않으므로 켜지 않아도 됩니다.
 
 브라우저 조회 중에는 Aside Browser 본체도 켜 두어야 합니다. 브라우저가 꺼져 있으면 `BROWSER_NOT_RUNNING`이 표시됩니다. Aside Browser를 실행한 뒤 관리 페이지에서 **브라우저 연결 점검**을 누르세요.
+
+### Aside CLI 업데이트와 브라우저 프로필 (1.2.6)
+
+Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목만 추가된 경우 그대로 연결합니다. 새 필수 항목이 생기거나 `title`·`code` 형식이 바뀌면 `BROWSER_BLOCKED`로 차단합니다. 이때는 Connect to Aside 새 버전을 설치하세요. 호환성을 직접 확인한 경우에만 `connect-to-aside.cmd browser accept-schema`로 승인합니다.
+
+기본 브라우저 프로필 대신 다른 프로필을 쓰려면 `aside host profiles`로 프로필 ID를 확인하고 설치 폴더에서 `connect-to-aside.cmd browser set --profile <프로필 ID>`를 실행합니다. `--profile default`로 기본 프로필로 돌아갑니다. 다음 브라우저 요청부터 적용되며 프로필을 바꾸면 이전 프로필에서 연결한 탭 정보는 초기화됩니다.
 
 ### 이 PC의 웹페이지 접근 허용
 
