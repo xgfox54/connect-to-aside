@@ -9,6 +9,7 @@
 - Aside 브라우저 프로필 선택 추가. `connect-to-aside.cmd browser set --profile <프로필 ID>`로 지정, `--profile default`로 해제. 프로필 ID는 `aside host profiles`로 확인. 설정 변경 후 다음 브라우저 요청에서 새 프로필로 다시 연결. `--account`는 `default`, `u0`, `u0:<프로필 ID>` 형식만 허용.
 - 관리 페이지의 **브라우저 실행 통계와 진단 정보**에 Aside CLI 버전, 실행 경로 종류, repl 입력 형식 판정, 사용 중인 프로필 표시.
 - `browser_status`·`runtime_status`의 브라우저 상태에 `cliResolvedVia`, `profile`, `replCompatibility`, `replOptionalFields` 항목 추가.
+- 배포 보안 검사(OSV-Scanner)에서 확인된 의존성 취약점 7건 해소. zod 4.6.7(GHSA-mrhx-c7xc-m3w5), body-parser 2.4.0(GHSA-27r3-jxmh-p828), fast-uri 3.1.9(GHSA-333x-w4r6-6crp, GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-xhq7-xmqj-769h), ip-address 10.7.5(GHSA-rxp7-6hxx-x8q5)로 갱신. 주 버전 변경 없음.
 
 ## 1.2.5 — 2026-10-22
 

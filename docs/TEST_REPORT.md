@@ -14,6 +14,8 @@
 | 데스크탑 설치 | pass | 1.2.5에서 자동 업데이트와 같은 옵션(/VERYSILENT /UPDATEHIDDEN)으로 설치. 트레이 앱이 `--startup --relaunched`로 다시 시작되고 앱·터널·브리지 프로세스 보호 정책 0x0. 남은 작업·임시 파일 없음. 설정 파일 해시 유지 |
 | 설치 후 실제 사용 | pass | ChatGPT에서 runtime_status 1.2.6, browser_status 명시적 점검 성공(탭 1개). 브리지 명령에서 Aside CLI 정션 경로 읽기 성공 |
 | 다른 브라우저 프로필 실사용 | not-run | 이 PC의 Aside 프로필이 1개뿐임. `--profile` 인자 전달과 설정 변경 시 재연결은 단위 테스트로 확인 |
+| 의존성 보안 검사 | pass | 첫 push가 GitLab 보안 검사(OSV-Scanner)에서 7건으로 거부됨. zod·body-parser·fast-uri·ip-address 갱신 후 `npm audit` 0건, OSV 데이터베이스 직접 조회 186개 패키지 0건(갱신 전 잠금 파일은 같은 방식으로 7건 확인) |
+| 의존성 갱신 후 재시험 | pass | 빌드·단위·통합 236/236, 실제 Aside 시험 일반 실행 26/26·Redirection Guard 적용 실행 26/26, stdio MCP 11/11 |
 
 ---
 

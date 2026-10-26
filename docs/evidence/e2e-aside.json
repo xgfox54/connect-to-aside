@@ -1,10 +1,10 @@
 {
   "build": {
-    "version": "1.2.5",
-    "sourceSha256": "afeb34f2ee8bf0653e1c9c36e0eb854a9ed2582630236564165a8fd49076fa0c",
+    "version": "1.2.6",
+    "sourceSha256": "9731d9b885798b60249f31d072682e7553ec0351dde5ac3bace4a3c53579591f",
     "node": "v24.22.1"
   },
-  "at": "2026-10-26T14:28:43.144Z",
+  "at": "2026-10-26T14:50:29.573Z",
   "asideState": {
     "state": "not_started",
     "detail": "browser connection closed",
@@ -26,20 +26,20 @@
     "replOptionalFields": [
       "profile_id"
     ],
-    "checkedAt": "2026-10-26T14:28:34.998Z",
+    "checkedAt": "2026-10-26T14:50:00.994Z",
     "backend": "aside_repl",
-    "lastSuccessAt": "2026-10-26T14:28:43.097Z",
-    "lastFailureAt": "2026-10-26T14:28:42.663Z",
+    "lastSuccessAt": "2026-10-26T14:50:29.495Z",
+    "lastFailureAt": "2026-10-26T14:50:28.830Z",
     "lastError": {
       "code": "STALE_SNAPSHOT",
       "category": "task",
       "message": "The tab changed; observe it again before retrying.",
       "recovery": "Observe the tab again and check the requested target before retrying.",
-      "at": "2026-10-26T14:28:42.663Z",
+      "at": "2026-10-26T14:50:28.830Z",
       "reason": "stale_snapshot"
     },
     "replStats": {
-      "startedAt": "2026-10-26T14:28:34.721Z",
+      "startedAt": "2026-10-26T14:50:00.371Z",
       "attempted": 34,
       "succeeded": 32,
       "failed": 2,
@@ -52,7 +52,7 @@
       }
     }
   },
-  "elapsedMs": 8416,
+  "elapsedMs": 29192,
   "results": [
     {
       "id": "E12a",
@@ -86,7 +86,7 @@
       "id": "E12c",
       "name": "screenshot returned as MCP image + artifact",
       "result": "pass",
-      "detail": "art_fZMi6UD5MAFZ"
+      "detail": "art_Xg4LLZD3EISO"
     },
     {
       "id": "E12d",
@@ -97,7 +97,7 @@
       "id": "E16",
       "name": "external_submit waits for local approval",
       "result": "pass",
-      "detail": "apr_TzBX5svcUDyO"
+      "detail": "apr_YGBiemzkaGXL"
     },
     {
       "id": "E16b",
@@ -119,7 +119,7 @@
       "id": "E15b",
       "name": "upload needs approval under control access",
       "result": "pass",
-      "detail": "apr_jOWR4Fi0E05K"
+      "detail": "apr_1LhU7ZXHERYc"
     },
     {
       "id": "E15c",
