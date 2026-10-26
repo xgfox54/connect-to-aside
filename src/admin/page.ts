@@ -59,7 +59,7 @@ button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-wid
 <p class="muted" id="probeDetail"></p><p class="muted" id="browserActivity"></p><p class="muted" id="browserError"></p>
 <details><summary>브라우저 실행 통계와 진단 정보</summary><div id="browserStats"></div>
 <p class="muted">통계는 이 프로그램의 프로세스 시작 이후 집계입니다. MCP 요청과 내부 REPL 호출은 다른 계층이므로 합산하지 않습니다. 성공은 해당 계층의 응답 검증 완료이며, 실패해도 외부 변경이 없었다는 뜻은 아닙니다. 변경 여부는 최근 작업 기록에서 확인하세요.</p>
-<p class="muted" id="browserTools"></p></details></section>
+<p class="muted" id="browserTools"></p><p class="muted" id="browserCli"></p></details></section>
 <section aria-labelledby="h-ops"><h2 id="h-ops">최근 작업 기록</h2><p class="muted">ChatGPT가 요청한 변경 작업과 처리 결과입니다. ‘변경 여부 확인 필요’가 표시되면 실제 파일이나 페이지를 확인한 뒤 다시 요청하세요.</p><div id="ops"></div></section>
 </main>
 <script>
@@ -116,6 +116,10 @@ function renderBrowserDiagnostics(s) {
   ];
   $("browserStats").innerHTML = lines.map((line) => "<p class='muted'>" + esc(line) + "</p>").join("");
   $("browserTools").textContent = "브라우저 실행 백엔드: " + b.backend + " · Aside 서버가 제공한다고 알린 도구: " + (b.toolsAdvertised.length ? b.toolsAdvertised.join(", ") : "아직 확인하지 않음") + ". 제공 목록은 이 브리지에서 실제 사용한 목록이 아닙니다.";
+  const via = { configured: "설정에 지정한 경로", current_link: "현재 버전 폴더 경로", current: "current 폴더 경로", versions: "설치된 최신 버전 폴더 경로", missing: "찾지 못함" }[b.cliResolvedVia] || "확인 전";
+  const compat = { verified: "이 버전에서 시험한 형식과 같음", compatible: "선택 항목만 추가되어 그대로 사용 가능" + (b.replOptionalFields.length ? " (추가 항목: " + b.replOptionalFields.join(", ") + ")" : ""), accepted: "accept-schema로 사용자가 승인한 형식" }[b.replCompatibility] || "아직 확인하지 않음";
+  const profile = b.profile.profileId ? "프로필 " + b.profile.profileId : b.profile.account ? "계정 " + b.profile.account + "의 기본 프로필" : "Aside 기본 프로필";
+  $("browserCli").textContent = "Aside CLI " + (b.serverVersion || "버전 확인 전") + " · 실행 경로: " + via + " · repl 입력 형식: " + compat + " · 사용하는 브라우저 프로필: " + profile;
 }
 const updateSummary = (u) => {
   if (u.problem) return "현재 버전 " + u.currentVersion + " · 자동 업데이트 설정 파일을 읽지 못했습니다. 원하는 상태로 체크한 뒤 설정 저장을 누르면 다시 만듭니다.";

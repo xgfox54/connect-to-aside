@@ -239,7 +239,15 @@ async function browserCmd(sub: string | undefined): Promise<void> {
       const ports = flag("--loopback-ports");
       if (ports !== undefined) c.browser.allowedLoopbackPorts = ports.split(",").map(Number).filter((n) => n > 0);
       const account = flag("--account");
-      if (account) c.browser.account = account === "default" ? null : account;
+      if (account) {
+        if (account !== "default" && !/^u\d{1,3}(:[A-Za-z0-9._-]{1,128})?$/.test(account)) throw new Error("--account must be default, u0 or u0:<profile-id>");
+        c.browser.account = account === "default" ? null : account;
+      }
+      const profile = flag("--profile");
+      if (profile) {
+        if (profile !== "default" && !/^[A-Za-z0-9._-]{1,128}$/.test(profile)) throw new Error("--profile must be default or a browser profile id");
+        c.browser.profileId = profile === "default" ? null : profile;
+      }
     });
   }
   console.log(JSON.stringify(cfg.get().browser, null, 2));
@@ -264,7 +272,8 @@ function relayCmd(sub: string | undefined): void {
 
 function doctor(): void {
   const cfg = new ConfigStore().get();
-  const aside = new AsideAdapter(() => cfg).cliPath();
+  const location = new AsideAdapter(() => cfg).locateCli();
+  const aside = location.path;
   const asideVersion = existsSync(aside) ? spawnSync(aside, ["--version"], { encoding: "utf8" }).stdout.trim() : null;
   const lock = readJson<{ pid: number } | null>(dataPath("core.lock"), null);
   console.log(
@@ -273,7 +282,7 @@ function doctor(): void {
         version: VERSION,
         node: process.version,
         dataDir: appDataDir(),
-        asideCli: { path: aside, found: existsSync(aside), version: asideVersion },
+        asideCli: { path: aside, resolvedVia: location.via, found: existsSync(aside), version: asideVersion },
         cloudflared: findCloudflared(),
         running: lock ? alive(lock.pid) : false,
         ports: cfg.http,
@@ -293,7 +302,7 @@ const USAGE = `Connect to Aside ${VERSION}
   project list | add <폴더> [--name n] [--preset ${Object.keys(PRESETS).join("|")}]
   project set <id> [--preset p] [--files off|read|write] [--commands off|approve|full] [--sensitive allow|block]
   project remove <id>
-  browser [set --access off|observe|control|full --origins * --loopback-ports 5173,3000 --account u0|default] | accept-schema
+  browser [set --access off|observe|control|full --origins * --loopback-ports 5173,3000 --account u0|default --profile <id>|default] | accept-schema
   relay [set <https://고정주소> | off]      재시작해도 바뀌지 않는 ChatGPT 주소 (Cloudflare Worker 중계)
   approvals list | approve <id> | deny <id>
   oauth list | approve <id> | deny <id>

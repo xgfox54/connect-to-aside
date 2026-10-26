@@ -9,20 +9,25 @@ import { defaultConfig } from "../../src/core/config.js";
 import { BridgeError, sha256, stableStringify } from "../../src/core/util.js";
 
 const schema = { type: "object" as const, properties: { title: { type: "string" }, code: { type: "string" } }, required: ["title", "code"] };
+// Fake CLI folders: the adapter must not look at the real Aside installation during tests.
+const present = { exists: () => true, readlink: () => "C:\\Aside\\CLI\\versions\\win-x64\\1.0.0", list: () => [] };
+const absent = { exists: () => false, readlink: () => { throw new Error("not a link"); }, list: () => [] };
 const adapters: AsideAdapter[] = [];
 const servers: Server[] = [];
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
-function fixture(response: () => Promise<ReturnType<typeof text> & { isError?: boolean }> = async () => text("@@CTA@@[]")) {
+function fixture(response: () => Promise<ReturnType<typeof text> & { isError?: boolean }> = async () => text("@@CTA@@[]"), toolSchema: object = schema) {
   const config = defaultConfig();
   config.browser.acceptedReplSchemaHash = sha256(stableStringify(schema));
   const calls: string[] = [];
+  const launches: string[][] = [];
   const transports: InMemoryTransport[] = [];
   const clients: Client[] = [];
-  const adapter = new AsideAdapter(() => config, { exists: () => true, create: () => {
+  const adapter = new AsideAdapter(() => config, { fs: present, create: (_cli, args) => {
+    launches.push(args);
     const [transport, peer] = InMemoryTransport.createLinkedPair();
     transports.push(peer);
     const server = new Server({ name: "fixture", version: "1" }, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: "repl", inputSchema: schema }, { name: "exec", inputSchema: schema }] }));
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: "repl", inputSchema: toolSchema }, { name: "exec", inputSchema: schema }] }) as never);
     server.setRequestHandler(CallToolRequestSchema, async (request) => { calls.push(request.params.name); return response(); });
     void server.connect(peer);
     servers.push(server);
@@ -31,7 +36,7 @@ function fixture(response: () => Promise<ReturnType<typeof text> & { isError?: b
     return { client, transport };
   } });
   adapters.push(adapter);
-  return { adapter, config, calls, transports, clients };
+  return { adapter, config, calls, transports, clients, launches };
 }
 afterEach(async () => {
   await Promise.all(adapters.splice(0).map((adapter) => adapter.close()));
@@ -81,7 +86,7 @@ describe("Aside adapter using SDK wire transport", () => {
     expect(JSON.stringify(adapter.state.lastError)).not.toContain("private");
   });
   it("reports missing CLI without starting a client or attempting REPL", async () => {
-    const adapter = new AsideAdapter(defaultConfig, { exists: () => false, create: () => { throw new Error("must not create"); } });
+    const adapter = new AsideAdapter(defaultConfig, { fs: absent, create: () => { throw new Error("must not create"); } });
     adapters.push(adapter);
     await expect(adapter.json("tabs", "fixed-template", { schema: tabsSchema })).rejects.toMatchObject({ code: "BROWSER_UNAVAILABLE", details: { category: "cli_missing" } });
     expect(adapter.state.state).toBe("blocked");
@@ -91,7 +96,7 @@ describe("Aside adapter using SDK wire transport", () => {
     vi.useFakeTimers();
     const [transport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "timeout-test", version: "1" });
-    const adapter = new AsideAdapter(defaultConfig, { exists: () => true, create: () => ({ client, transport }) });
+    const adapter = new AsideAdapter(defaultConfig, { fs: present, create: () => ({ client, transport }) });
     adapters.push(adapter);
     const result = adapter.json("tabs", "fixed-template", { schema: tabsSchema, timeoutMs: 50 });
     const assertion = expect(result).rejects.toMatchObject({ details: { category: "timeout" } });
@@ -173,13 +178,39 @@ describe("Aside adapter using SDK wire transport", () => {
     expect(adapter.state.replStats).toMatchObject({ attempted: 2, succeeded: 1, failed: 1, inFlight: 0 });
   });
   it("blocks changed schemas before REPL and closes failed clients", async () => {
-    const { adapter, config, calls, clients } = fixture();
+    const changed = { ...schema, properties: { ...schema.properties, session: { type: "string" } }, required: ["title", "code", "session"] };
+    const { adapter, config, calls, clients } = fixture(undefined, changed);
     config.browser.acceptedReplSchemaHash = null;
-    await expect(adapter.json("tabs", "fixed-template", { schema: tabsSchema })).rejects.toMatchObject({ code: "BROWSER_BLOCKED" });
+    await expect(adapter.json("tabs", "fixed-template", { schema: tabsSchema })).rejects.toMatchObject({ code: "BROWSER_BLOCKED", message: expect.stringContaining("requires session") });
     expect(adapter.state.state).toBe("blocked");
     expect(adapter.state.replStats.attempted).toBe(0);
     expect(clients[0]?.transport).toBeUndefined();
     expect(calls).toEqual([]);
+  });
+  it("still allows an accept-schema override for a refused schema", async () => {
+    const changed = { ...schema, required: ["title", "code", "session"], properties: { ...schema.properties, session: { type: "string" } } };
+    const { adapter, config } = fixture(undefined, changed);
+    config.browser.acceptedReplSchemaHash = sha256(stableStringify(changed));
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    expect(adapter.state.replCompatibility).toBe("accepted");
+  });
+  it("works with a newer Aside CLI that only adds optional repl fields", async () => {
+    const withProfile = { ...schema, properties: { ...schema.properties, profile_id: { type: "string", minLength: 1 } } };
+    const { adapter, config, calls } = fixture(undefined, withProfile);
+    config.browser.acceptedReplSchemaHash = null;
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    expect(calls).toEqual(["repl"]);
+    expect(adapter.state).toMatchObject({ state: "ready", replCompatibility: "compatible", replOptionalFields: ["profile_id"], cliResolvedVia: "current_link" });
+  });
+  it("passes account and profile to aside mcp and reconnects when they change", async () => {
+    const { adapter, config, launches } = fixture();
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    config.browser.account = "u1";
+    config.browser.profileId = "work-profile";
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    expect(launches).toEqual([["mcp"], ["mcp", "--account", "u1", "--profile", "work-profile"]]);
+    expect(adapter.state.profile).toEqual({ account: "u1", profileId: "work-profile" });
   });
   it("counts a missing screenshot image as failure", async () => {
     const { adapter } = fixture(async () => text('@@CTA@@{"url":"https://fixture.test","title":"fixture"}'));

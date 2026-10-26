@@ -38,6 +38,8 @@ export interface BridgeConfig {
     acceptedReplSchemaHash: string | null;
     asideCli: string | null;
     account: string | null;
+    /** Aside browser profile for `aside mcp --profile`; null uses the account's default profile. */
+    profileId: string | null;
   };
   approvalTtlMinutes: number;
   commandDefaultTimeoutMinutes: number;
@@ -58,7 +60,7 @@ export function defaultConfig(): BridgeConfig {
     connectionEnabled: true,
     projects: [],
     http: { port: 47900, adminPort: 47901 },
-    browser: { access: "control", allowedOrigins: ["*"], allowedLoopbackPorts: [], acceptedReplSchemaHash: null, asideCli: null, account: null },
+    browser: { access: "control", allowedOrigins: ["*"], allowedLoopbackPorts: [], acceptedReplSchemaHash: null, asideCli: null, account: null, profileId: null },
     approvalTtlMinutes: 30,
     commandDefaultTimeoutMinutes: 30,
     relay: { url: null },

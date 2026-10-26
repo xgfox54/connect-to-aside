@@ -4,6 +4,8 @@ using System.Drawing;
 using System.IO;
 using System.Management;
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,6 +15,12 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Installers can start this app with Windows Redirection Guard switched on, and every process it starts
+        // (tunnel, bridge, ChatGPT commands) inherits it. Those processes then cannot follow folder junctions that
+        // normal users create, such as Aside CLI\current or pnpm node_modules. Start a clean copy once and exit;
+        // if that fails, keep running (the bridge also reads the Aside CLI junction target directly).
+        if (RedirectionGuard.Enforced() && !Array.Exists(args, delegate(string arg) { return arg == RedirectionGuard.RelaunchedFlag; }) && RedirectionGuard.Relaunch(args))
+            return;
         bool startHidden = Array.Exists(args, delegate(string arg) { return arg == "--startup"; });
         bool firstInstance;
         using (var mutex = new Mutex(true, "Local\\ConnectToAsideApp", out firstInstance))
@@ -33,6 +41,107 @@ internal static class Program
             try { Application.Run(window); }
             finally { registration.Unregister(null); }
         }
+    }
+}
+
+internal static class RedirectionGuard
+{
+    internal const string RelaunchedFlag = "--relaunched";
+    private const int ProcessRedirectionTrustPolicy = 16;
+    private const uint EnforceRedirectionTrust = 1;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessMitigationPolicy(IntPtr process, int policy, out uint buffer, UIntPtr length);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    internal static bool Enforced()
+    {
+        try
+        {
+            uint flags;
+            return GetProcessMitigationPolicy(GetCurrentProcess(), ProcessRedirectionTrustPolicy, out flags, (UIntPtr)4) && (flags & EnforceRedirectionTrust) != 0;
+        }
+        catch (EntryPointNotFoundException) { return false; } // iron-laws: ignore[IL-301] Windows without mitigation policies has no Redirection Guard
+    }
+
+    /// <summary>
+    /// Task Scheduler starts the copy with the user's interactive logon, so it does not carry this process's
+    /// Redirection Guard. (Direct starts and WMI Win32_Process.Create both keep it.) The one-time task runs at normal
+    /// priority without a time limit and is deleted right after it starts; deleting it does not stop the copy.
+    /// </summary>
+    internal static bool Relaunch(string[] args)
+    {
+        var self = Process.GetCurrentProcess();
+        var exe = self.MainModule.FileName;
+        var arguments = "";
+        foreach (var arg in args) arguments += (arg.IndexOf(' ') >= 0 ? "\"" + arg + "\"" : arg) + " ";
+        arguments += RelaunchedFlag;
+        var taskName = "Connect to Aside relaunch " + self.Id;
+        var xmlFile = Path.Combine(Path.GetTempPath(), "connect-to-aside-relaunch-" + self.Id + ".xml");
+        var xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
+            + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
+            + "<Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>"
+            + "<Settings><MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+            + "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority><Enabled>true</Enabled></Settings>"
+            + "<Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>" + SecurityElement.Escape(arguments) + "</Arguments>"
+            + "<WorkingDirectory>" + SecurityElement.Escape(AppDomain.CurrentDomain.BaseDirectory) + "</WorkingDirectory></Exec></Actions></Task>";
+        try
+        {
+            File.WriteAllText(xmlFile, xml, System.Text.Encoding.Unicode);
+            if (Schtasks("/Create /TN \"" + taskName + "\" /XML \"" + xmlFile + "\" /F") != 0) return false;
+            if (Schtasks("/Run /TN \"" + taskName + "\"") != 0) return false;
+            return WaitForCopy(exe, self.Id, 15000);
+        }
+        catch (IOException) { return false; } // iron-laws: ignore[IL-301] keep running as is; the bridge also reads the Aside CLI junction directly
+        catch (UnauthorizedAccessException) { return false; } // iron-laws: ignore[IL-301] keep running as is
+        catch (System.ComponentModel.Win32Exception) { return false; } // iron-laws: ignore[IL-301] schtasks.exe unavailable; keep running as is
+        finally
+        {
+            try { Schtasks("/Delete /TN \"" + taskName + "\" /F"); }
+            catch (System.ComponentModel.Win32Exception) { } // iron-laws: ignore[IL-301] nothing was created when schtasks.exe cannot start
+            try { File.Delete(xmlFile); }
+            catch (IOException) { } // iron-laws: ignore[IL-301] a leftover temp file holds no secret (path and arguments only)
+            catch (UnauthorizedAccessException) { } // iron-laws: ignore[IL-301] same as above
+        }
+    }
+
+    private static int Schtasks(string arguments)
+    {
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), arguments)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        using (var process = Process.Start(start))
+        {
+            process.StandardOutput.ReadToEnd();
+            process.StandardError.ReadToEnd();
+            if (!process.WaitForExit(15000)) { try { process.Kill(); } catch (InvalidOperationException) { } return -1; } // iron-laws: ignore[IL-301] already exited
+            return process.ExitCode;
+        }
+    }
+
+    /// <summary>Exit only after the clean copy is running, so a failed start never leaves the user without the app.</summary>
+    private static bool WaitForCopy(string exe, int selfId, int timeoutMs)
+    {
+        var name = Path.GetFileNameWithoutExtension(exe);
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTime.UtcNow < deadline)
+        {
+            foreach (var process in Process.GetProcessesByName(name))
+            {
+                using (process)
+                {
+                    if (process.Id == selfId) continue;
+                    try { if (String.Equals(process.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase) && process.StartTime > DateTime.Now.AddSeconds(-30)) return true; }
+                    catch (System.ComponentModel.Win32Exception) { } // iron-laws: ignore[IL-301] a process that exits while being inspected is not the copy
+                    catch (InvalidOperationException) { } // iron-laws: ignore[IL-301] same as above
+                }
+            }
+            Thread.Sleep(200);
+        }
+        return false;
     }
 }
 

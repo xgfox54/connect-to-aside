@@ -2,16 +2,25 @@ import { VERSION } from "../../core/version.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type { BridgeConfig } from "../../core/config.js";
 import { BridgeError, newId, nowIso, sha256, stableStringify } from "../../core/util.js";
+import { resolveAsideCli, type AsideCliLocation, type CliFs } from "./cliPath.js";
+import { checkReplSchema } from "./compat.js";
 import { bounded, BrowserFailure, counters, parseJson, parseResponse, transportFailure, type BrowserDiagnostic, type CallCounters, type CallOptions } from "./diagnostics.js";
 
 const REPL_TOOL = "repl";
+// The repl input schema of Aside CLI 1.26.1023.1115, the version this release was tested with. Older and newer CLIs
+// are accepted when checkReplSchema finds the same two string fields and no new required field.
 export const VERIFIED_REPL_SCHEMA_HASH = sha256(stableStringify({
   type: "object",
-  properties: { title: { type: "string", description: 'Action title, e.g. "Check page title".' }, code: { type: "string", description: "JavaScript to run in Aside Browser." } },
+  properties: {
+    title: { type: "string", description: 'Action title, e.g. "Check page title".' },
+    code: { type: "string", description: "JavaScript to run in Aside Browser." },
+    profile_id: {
+      description: "Browser profile ID from browser_profiles. Omit to reuse the selected profile or --profile default. Changing profiles resets REPL variables and attached tabs.",
+      type: "string", minLength: 1,
+    },
+  },
   required: ["title", "code"], $schema: "http://json-schema.org/draft-07/schema#",
 }));
 // Runtime state and counters are mutable observations, never a live health guarantee.
@@ -19,9 +28,15 @@ export interface BrowserRuntimeState {
   state: "not_started" | "ready" | "degraded" | "blocked";
   detail: string;
   cliPath: string;
+  /** How cliPath was found: configured, through the CLI\current junction, the junction itself, the newest version folder, or missing. */
+  cliResolvedVia: AsideCliLocation["via"];
+  profile: { account: string | null; profileId: string | null };
   serverVersion: string | null;
   toolsAdvertised: string[];
   replSchemaHash: string | null;
+  /** verified: the schema this release was tested with; compatible: only optional fields were added; accepted: accept-schema override. */
+  replCompatibility: "verified" | "compatible" | "accepted" | null;
+  replOptionalFields: string[];
   checkedAt: string | null;
   backend: "aside_repl";
   lastSuccessAt: string | null;
@@ -31,27 +46,36 @@ export interface BrowserRuntimeState {
 }
 export interface ReplResult { texts: string[]; images: { data: string; mimeType: string }[] }
 export interface AsideConnectionFactory {
-  readonly exists: (path: string) => boolean;
-  readonly create: (cli: string, account: string | null) => { client: Client; transport: Transport };
+  readonly fs?: CliFs;
+  readonly create: (cli: string, args: string[]) => { client: Client; transport: Transport };
 }
 const connectionFactory: AsideConnectionFactory = {
-  exists: existsSync,
-  create: (cli, account) => ({
+  create: (cli, args) => ({
     client: new Client({ name: "connect-to-aside", version: VERSION }),
-    transport: new StdioClientTransport({ command: cli, args: ["mcp", ...(account ? ["--account", account] : [])], stderr: "pipe" }),
+    transport: new StdioClientTransport({ command: cli, args, stderr: "pipe" }),
   }),
 };
+
+/** Arguments for `aside mcp`; the profile is chosen once per connection so the REPL keeps its tabs and variables. */
+export function asideMcpArgs(browser: Pick<BridgeConfig["browser"], "account" | "profileId">): string[] {
+  return ["mcp", ...(browser.account ? ["--account", browser.account] : []), ...(browser.profileId ? ["--profile", browser.profileId] : [])];
+}
 export class AsideAdapter {
   private client: Client | null = null;
+  private clientArgs = "";
   private connecting: Promise<Client> | null = null;
   readonly callCounts: Record<string, number> = {};
   readonly snapshots = new Map<string, { snapshotId: string; url: string; epoch: number | null; at: string }>();
   state: BrowserRuntimeState;
   constructor(private readonly cfg: () => BridgeConfig, private readonly factory: AsideConnectionFactory = connectionFactory) {
-    this.state = { state: "not_started", detail: "not connected yet", cliPath: this.cliPath(), serverVersion: null, toolsAdvertised: [], replSchemaHash: null, checkedAt: null,
+    const location = this.locateCli();
+    this.state = { state: "not_started", detail: "not connected yet", cliPath: location.path, cliResolvedVia: location.via, profile: this.profile(), serverVersion: null, toolsAdvertised: [],
+      replSchemaHash: null, replCompatibility: null, replOptionalFields: [], checkedAt: null,
       backend: "aside_repl", lastSuccessAt: null, lastFailureAt: null, lastError: null, replStats: { startedAt: nowIso(), ...counters(), diagnostic: counters() } };
   }
-  cliPath(): string { return this.cfg().browser.asideCli ?? join(process.env.LOCALAPPDATA ?? "", "Aside", "CLI", "current", "aside.exe"); }
+  locateCli(): AsideCliLocation { return resolveAsideCli(this.cfg().browser.asideCli, process.env.LOCALAPPDATA, this.factory.fs); }
+  cliPath(): string { return this.locateCli().path; }
+  private profile(): BrowserRuntimeState["profile"] { const b = this.cfg().browser; return { account: b.account ?? null, profileId: b.profileId ?? null }; }
   private failure(error: BrowserFailure): void {
     this.state.lastFailureAt = error.diagnostic.at;
     this.state.lastError = error.diagnostic;
@@ -60,11 +84,12 @@ export class AsideAdapter {
     this.state.detail = error.message;
   }
   private async connect(timeoutMs: number): Promise<Client> {
-    const cli = this.cliPath();
-    this.state.cliPath = cli;
+    const location = this.locateCli();
+    const cli = location.path;
+    Object.assign(this.state, { cliPath: cli, cliResolvedVia: location.via, profile: this.profile() });
     this.state.checkedAt = nowIso();
-    if (!this.factory.exists(cli)) throw new BrowserFailure("BROWSER_UNAVAILABLE", "cli_missing", "Aside CLI is unavailable; check the configured installation.");
-    const { client, transport } = this.factory.create(cli, this.cfg().browser.account);
+    if (location.via === "missing") throw new BrowserFailure("BROWSER_UNAVAILABLE", "cli_missing", "Aside CLI is unavailable; check the configured installation.");
+    const { client, transport } = this.factory.create(cli, asideMcpArgs(this.cfg().browser));
     let closed = false;
     client.onclose = () => {
       closed = true;
@@ -78,11 +103,14 @@ export class AsideAdapter {
       const tools = await bounded(client.listTools(undefined, { timeout: timeoutMs }), timeoutMs);
       const repl = tools.tools.find((tool) => tool.name === REPL_TOOL);
       const hash = repl ? sha256(stableStringify(repl.inputSchema)) : null;
-      const accepted = [VERIFIED_REPL_SCHEMA_HASH, this.cfg().browser.acceptedReplSchemaHash];
-      Object.assign(this.state, { serverVersion: client.getServerVersion()?.version ?? null, toolsAdvertised: tools.tools.map((tool) => tool.name), replSchemaHash: hash, checkedAt: nowIso() });
-      if (!repl || !hash || !accepted.includes(hash)) throw new BrowserFailure("BROWSER_BLOCKED", "schema", "Aside repl schema is not verified; check compatibility before accepting it.");
+      const compatibility = repl ? checkReplSchema(repl.inputSchema, hash, VERIFIED_REPL_SCHEMA_HASH, this.cfg().browser.acceptedReplSchemaHash) : null;
+      Object.assign(this.state, { serverVersion: client.getServerVersion()?.version ?? null, toolsAdvertised: tools.tools.map((tool) => tool.name), replSchemaHash: hash,
+        replCompatibility: compatibility?.ok ? compatibility.mode : null, replOptionalFields: compatibility?.optionalFields ?? [], checkedAt: nowIso() });
+      if (!repl || !compatibility) throw new BrowserFailure("BROWSER_BLOCKED", "schema", "Aside CLI does not offer the repl tool; check the Aside CLI version.");
+      if (!compatibility.ok) throw new BrowserFailure("BROWSER_BLOCKED", "schema", `Aside repl schema is not compatible (${compatibility.reason}); update Connect to Aside or check compatibility before accepting it.`);
       if (closed) throw new BrowserFailure("BROWSER_CALL_FAILED", "connection_closed", "Aside MCP closed during connection verification.");
       this.client = client;
+      this.clientArgs = JSON.stringify(asideMcpArgs(this.cfg().browser));
       this.state.state = "ready";
       this.state.detail = "connected to aside mcp (repl only)";
       return client;
@@ -92,6 +120,13 @@ export class AsideAdapter {
     }
   }
   private async ensure(timeoutMs: number): Promise<Client> {
+    // A changed account or profile setting takes effect on the next request with a fresh connection.
+    if (this.client && this.clientArgs !== JSON.stringify(asideMcpArgs(this.cfg().browser))) {
+      const previous = this.client;
+      this.client = null;
+      this.snapshots.clear();
+      await Promise.allSettled([bounded(previous.close(), 1000)]);
+    }
     if (this.client) return this.client;
     this.connecting ??= this.connect(timeoutMs).finally(() => { this.connecting = null; });
     return bounded(this.connecting, timeoutMs);
