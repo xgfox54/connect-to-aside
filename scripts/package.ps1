@@ -43,7 +43,7 @@ try {
   Copy-Item (Join-Path $root 'packaging\assets\*') (Join-Path $stage 'source')
   & $csc /nologo /target:winexe /platform:x64 /codepage:65001 "/win32icon:$icon" "/resource:$icon,ConnectToAside.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll "/out:$(Join-Path $stage 'ConnectToAside.exe')" (Join-Path $stage 'source\ConnectToAsideApp.cs') (Join-Path $stage 'source\StartupSettings.cs') (Join-Path $stage 'source\AutoUpdate.cs')
   if ($LASTEXITCODE -ne 0) { throw 'ConnectToAside.exe build failed' }
-  Copy-Item (Join-Path $root 'packaging\*.cmd') $stage
+  Get-ChildItem (Join-Path $root 'packaging\*.cmd') | Where-Object { $_.Name -ne 'Apply-LocalUiUpdate.cmd' } | Copy-Item -Destination $stage
   Copy-Item (Join-Path $root 'docs\*.md') (Join-Path $stage 'docs')
   foreach ($f in 'README.md','SECURITY.md','PRIVACY.md','THIRD_PARTY_NOTICES.md','CHANGELOG.md') { Copy-Item (Join-Path $root $f) $stage }
   Copy-Item (Join-Path $root 'packaging\licenses\*') (Join-Path $stage 'licenses')
