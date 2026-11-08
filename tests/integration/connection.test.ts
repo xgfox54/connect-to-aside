@@ -109,7 +109,8 @@ describe('local connection switch', () => {
     // When each tool is called with schema-valid fixture arguments.
     for (const tool of tools) {
       const args = { projectId, path: 'fixture.txt', content: 'blocked', query: 'fixture', expectedSha256: '0'.repeat(64), newContent: 'blocked', argv: ['node', '-v'], clientRequestId: 'connection-fixture-' + tool.name, jobId: 'missing', approvalId: 'missing', operationId: 'missing', targetId: 'missing', snapshotId: 'missing', action: 'click', effect: 'page_state', ref: 'e1', url: 'https://example.com', saveAs: 'fixture.txt', artifactId: 'missing', contentBase64: 'YmxvY2tlZA==', from: 'fixture.txt', to: 'moved.txt', paths: ['fixture.txt'], operations: [{ op: 'mkdir', path: 'blocked' }], steps: [{ action: 'wait', value: '1' }], ...(tool.name === 'file_write_bytes' ? { mode: 'create' } : {}) };
-      const result = await client.callTool({ name: tool.name, arguments: args });
+      const workflowArgs = tool.name === 'workflow_run' ? { clientRequestId: 'connection-workflow', steps: [{ id: 'read', tool: 'project_list', args: {} }] } : tool.name.startsWith('workflow_') ? { workflowId: 'missing' } : args;
+      const result = await client.callTool({ name: tool.name, arguments: workflowArgs });
       // Then no operation can run, including reads and browser access.
       expect(result.isError, tool.name).toBe(true);
       expect(result.structuredContent, tool.name).toMatchObject({ error: { code: 'CONNECTION_DISABLED' } });

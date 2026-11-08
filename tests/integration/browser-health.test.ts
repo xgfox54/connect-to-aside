@@ -145,3 +145,35 @@ describe("public browser requests and independent local execution", () => {
     expect(job.structuredContent).toMatchObject({ job: { status: "succeeded", stdout: "independent" } });
   });
 });
+
+describe("local profile management", () => {
+  const request = (path: string, body?: unknown, authed = true) => fetch(`http://127.0.0.1:${admin.port}/api/browser/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", ...(authed ? { "X-CTA-Admin": adminToken() } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  it("requires local authentication for listing and selecting profiles", async () => {
+    expect((await request("profiles", undefined, false)).status).toBe(401);
+    expect((await request("profile", { profileId: null }, false)).status).toBe(401);
+  });
+  it("rejects extra parameters without changing the selected profile", async () => {
+    core.config.update((config) => { config.browser.profileId = "saved-profile"; });
+    const response = await request("profile", { profileId: null, host: "remote" });
+    expect(response.status).toBe(400);
+    expect(core.config.get().browser.profileId).toBe("saved-profile");
+  });
+  it("resets an explicitly selected profile without connecting or running a model", async () => {
+    core.config.update((config) => { config.browser.profileId = "saved-profile"; config.browser.account = "u1:inline-profile"; });
+    const response = await request("profile", { profileId: null });
+    expect(response.status).toBe(200);
+    expect(core.config.get().browser).toMatchObject({ profileId: null, account: "u1" });
+    expect(core.aside.state.checkedAt).toBeNull();
+  });
+  it("preserves the saved profile when the local CLI cannot list profiles", async () => {
+    core.config.update((config) => { config.browser.profileId = "saved-profile"; config.browser.asideCli = "Z:\\missing-aside-cli.exe"; });
+    const response = await request("profile", { profileId: "new-profile" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "BROWSER_UNAVAILABLE" });
+    expect(core.config.get().browser.profileId).toBe("saved-profile");
+  });
+});

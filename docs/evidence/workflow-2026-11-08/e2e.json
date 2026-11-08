@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "name": "single connector executes five steps",
+      "pass": true
+    },
+    {
+      "name": "single request returned final result",
+      "pass": true
+    },
+    {
+      "name": "file and command result readback",
+      "pass": true
+    },
+    {
+      "name": "real Aside observation",
+      "pass": true
+    },
+    {
+      "name": "real screenshot artifact",
+      "pass": true
+    },
+    {
+      "name": "no agent model execution",
+      "pass": true
+    },
+    {
+      "name": "partial browser batch stops following file change",
+      "pass": true
+    }
+  ],
+  "singleCall": true
+}

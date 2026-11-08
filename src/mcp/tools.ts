@@ -3,9 +3,13 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { BridgeError, sha256, stableStringify } from "../core/util.js";
 import { VERSION, type Core, type ToolOutcome } from "../core/core.js";
+import { ToolCatalog } from "./catalog.js";
+import { planSchema } from "../workflows/plan.js";
+import { workflowOutcome } from "../workflows/outcome.js";
 
 const INSTRUCTIONS = `Connect to Aside runs on the user's Windows PC. You (ChatGPT) decide; this bridge only executes.
 Workflow:
+0. Use workflow_run for a known sequence of file, command and browser steps through this single connector. It runs the steps in order, waits for commands and local approvals internally, and stops on failure. Result references use {"$ref":{"step":"earlierStepId","path":["field"]}} in args. Do not guess browser element refs; inspect a page before planning actions. For long tasks poll workflow_status; never submit a new id to retry an uncertain step.
 1. project_list to get projectId values. Paths are always relative to the project root; nothing outside registered projects is reachable through file tools.
 2. Text files: file_read returns sha256 of the whole file. Change an existing file only with file_patch + expectedSha256 (exact oldText/newText edits, or newContent). New files use file_create (never overwrites). On HASH_MISMATCH read again.
 3. Other file work: file_stat (size, hash, text/binary), file_read_bytes / file_write_bytes (base64; create, overwrite with expectedSha256, or append chunks), file_mkdir, file_copy, file_move (also between projects), file_delete (dryRun first for folders; deleted items go to a 14-day trash), file_apply for several changes in one step. file_restore with an operationId undoes a file change if nothing changed it since.
@@ -25,12 +29,11 @@ function toResult(o: ToolOutcome): CallToolResult {
 
 export function buildMcpServer(core: Core): McpServer {
   const server = new McpServer({ name: "connect-to-aside", version: VERSION }, { instructions: INSTRUCTIONS });
-  const manifest: { name: string; readOnly: boolean; fingerprint: string }[] = [];
-  const register: typeof server.registerTool = (name, config, cb) => {
-    const shape = config.inputSchema && typeof config.inputSchema === "object" && !("_zod" in config.inputSchema) ? z.toJSONSchema(z.object(config.inputSchema as z.ZodRawShape)) : null;
-    manifest.push({ name, readOnly: config.annotations?.readOnlyHint === true, fingerprint: sha256(stableStringify({ name, description: config.description, annotations: config.annotations, input: shape })) });
-    return server.registerTool(name, config, cb);
-  };
+  const catalog = new ToolCatalog();
+  const register = <S extends z.ZodRawShape>(name: string,
+    config: { title?: string; description: string; inputSchema: S; annotations: import("@modelcontextprotocol/sdk/types.js").ToolAnnotations },
+    cb: (args: z.output<z.ZodObject<S>>) => Promise<CallToolResult>,
+  ) => catalog.register(server, name, config, cb);
   const ro = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
   const run = async (fn: () => Promise<ToolOutcome> | ToolOutcome, browserTool?: string, diagnostic = false): Promise<CallToolResult> => {
     const invoke = async () => {
@@ -42,6 +45,7 @@ export function buildMcpServer(core: Core): McpServer {
     return browserTool ? core.browserRequests.track({ tool: browserTool, diagnostic }, invoke) : invoke();
   };
   const read = (fn: () => Promise<Record<string, unknown>> | Record<string, unknown>, browserTool?: string, diagnostic = false) => run(() => core.read(fn), browserTool, diagnostic);
+  const workflow = (fn: () => Promise<Record<string, unknown>> | Record<string, unknown>) => run(async () => workflowOutcome(await core.read(fn)));
 
   register("runtime_status", { title: "Bridge status", description: "Bridge version, connection, browser adapter state, running jobs and pending approvals.", inputSchema: {}, annotations: ro }, () => read(() => core.status()));
 
@@ -316,6 +320,19 @@ export function buildMcpServer(core: Core): McpServer {
     (a) => run(() => core.browserActBatch(a), "browser_act_batch"),
   );
 
+  register("workflow_run", {
+    title: "Run integrated task", description: "Execute up to 25 existing tool calls in order through Connect to Aside. Supply steps with id, tool and args; omit each step's clientRequestId. References to earlier structured results use {$ref:{step:'id',path:['field']}}. Waits for commands and local approvals internally. Returns within 20 seconds; execution continues, so poll workflow_status. Stops on errors; completed changes are not rolled back. Plans and results are kept only in memory; restart interrupts the workflow and must not replay it.",
+    inputSchema: planSchema.shape, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  }, (a) => workflow(() => core.workflows.run(a, catalog)));
+  register("workflow_status", {
+    title: "Integrated task status", description: "Read integrated task and step results without executing or retrying anything.",
+    inputSchema: { workflowId: z.string() }, annotations: ro,
+  }, (a) => workflow(() => core.workflows.status(a.workflowId)));
+  register("workflow_cancel", {
+    title: "Cancel integrated task", description: "Stop future workflow steps, cancel its pending approvals and running commands. Already dispatched browser actions and completed changes cannot be undone by cancellation.",
+    inputSchema: { workflowId: z.string() }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  }, (a) => workflow(() => core.workflows.cancel(a.workflowId)));
+  const manifest = catalog.manifest;
   const ordered = [...manifest].sort((x, y) => x.name.localeCompare(y.name));
   core.toolManifest = {
     registered: manifest.length,

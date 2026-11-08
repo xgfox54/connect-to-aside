@@ -132,8 +132,8 @@ export async function bridgeBusy(): Promise<boolean> {
     const token = readFileSync(dataPath("admin-token"), "utf8").trim();
     const res = await fetch(`http://127.0.0.1:${runtime.adminPort}/api/state`, { headers: { "X-CTA-Admin": token }, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return true;
-    const state = (await res.json()) as { status?: { runningJobs?: number; pendingApprovals?: number } };
-    return (state.status?.runningJobs ?? 0) > 0 || (state.status?.pendingApprovals ?? 0) > 0;
+    const state = (await res.json()) as { status?: { runningJobs?: number; pendingApprovals?: number; runningWorkflows?: number } };
+    return (state.status?.runningJobs ?? 0) > 0 || (state.status?.pendingApprovals ?? 0) > 0 || (state.status?.runningWorkflows ?? 0) > 0;
   } catch (err) {
     const code = ((err as { cause?: { code?: string } }).cause ?? {}).code;
     return code !== "ECONNREFUSED";

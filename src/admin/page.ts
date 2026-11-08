@@ -1,51 +1,30 @@
+import { ADMIN_STYLES } from "./theme.js";
+import { BROWSER_SETTINGS_HTML, BROWSER_SETTINGS_SCRIPT } from "./browserSettings.js";
+import { WORKFLOWS_HTML, WORKFLOWS_SCRIPT } from "./workflows.js";
+
 export const ADMIN_PAGE = String.raw`<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect to Aside 관리</title>
 <link rel="icon" type="image/png" href="/icon.png">
-<script>/* iron-laws: ignore[AI-109] theme preference only, not an access decision */ document.documentElement.dataset.theme = localStorage.getItem("cta_admin_theme") === "dark" ? "dark" : "light";</script>
-<style>
-:root{color-scheme:light;--blue:#0173bc;--orange:#f18101;--green:#00a074;--ink:#1c2733;--muted:#51606f;--line:#d8dee5;--bg:#f6f8fa;--surface:#fff;--field:#fff;--primary-ink:#fff;--good-ink:#006b4e;--warn-ink:#9a5200;--danger:#c62828}
-:root[data-theme="dark"]{color-scheme:dark;--blue:#79c2f3;--orange:#f5b66c;--green:#57cba8;--ink:#e7edf4;--muted:#aebdcb;--line:#3b4b5a;--bg:#111820;--surface:#1c2732;--field:#14202b;--primary-ink:#0a2638;--good-ink:#8ce1c7;--warn-ink:#ffd08a;--danger:#ff9b9b}
-*{box-sizing:border-box}body{margin:0;font-family:"Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
-header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-h1{font-size:19px;margin:0}.logo{display:block;border-radius:8px;flex:none}h2{font-size:16px;margin:0 0 10px}main{max-width:1100px;margin:0 auto;padding:18px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
-.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;border:1px solid var(--line)}
-.ok{border-color:var(--green);color:var(--good-ink)}.warn{border-color:var(--orange);color:var(--warn-ink)}.bad{border-color:var(--danger);color:var(--danger)}
-#projects th:first-child,#projects td:first-child{min-width:110px}
-table{width:100%;min-width:680px;border-collapse:collapse;font-size:14px}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
-button{font:inherit;white-space:nowrap;border-radius:7px;border:1px solid var(--blue);background:var(--field);color:var(--blue);padding:5px 12px;cursor:pointer}
-button.primary{background:var(--blue);color:var(--primary-ink)}button.danger{border-color:var(--danger);color:var(--danger)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
-input,select,textarea{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}input::placeholder,textarea::placeholder{color:var(--muted)}
-#localAddressField{width:100%}#bAddresses{display:block;width:100%;resize:vertical}
-code,.mono{font-family:Consolas,monospace;font-size:13px;word-break:break-all}.muted{color:var(--muted);font-size:13px}.code{font:700 22px Consolas,monospace;letter-spacing:3px;color:var(--blue)}.nowrap{white-space:nowrap}
-button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-width:100%}#projects,#approvals,#ops,#oauth{overflow-x:auto}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.empty{color:var(--muted)}#msg{min-height:1.5em}
-</style></head><body>
-<header><img src="/icon.png" alt="" width="36" height="36" class="logo"><h1>Connect to Aside</h1><span id="mode" class="pill">ChatGPT와 내 PC 연결</span><span id="conn" class="pill">연결 방식 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span>
-<span style="flex:1"></span><button id="theme" type="button" aria-pressed="false">어두운 화면</button><button id="stop" class="danger">새 작업 잠시 멈추기</button><button id="cancelJobs" class="danger">실행 중인 명령 중단</button></header>
-<main>
-<p id="msg" role="status" aria-live="polite"></p>
-<section aria-labelledby="h-startup"><h2 id="h-startup">PC를 켤 때 자동 실행</h2>
-<form id="startupForm" class="row"><label><input id="startupEnabled" type="checkbox" disabled> Windows 시작 시 자동 실행</label><button id="startupSave" class="primary" disabled>설정 저장</button><span id="startupState" class="pill">확인 중</span></form>
-<p class="muted" id="startupHelp">체크하면 Windows에 로그인할 때 프로그램이 자동으로 켜집니다. 창은 작업 표시줄 오른쪽 아래 아이콘으로 숨겨지고, ChatGPT 연결을 준비합니다. 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다.</p></section>
-<section aria-labelledby="h-update"><h2 id="h-update">자동 업데이트</h2>
-<form id="updateForm" class="row"><label><input id="updateEnabled" type="checkbox" disabled> 새 버전이 나오면 자동으로 업데이트</label><button id="updateSave" class="primary" disabled>설정 저장</button><span id="updateState" class="pill">확인 중</span></form>
-<p class="muted">체크하면 프로그램이 켜져 있는 동안 6시간마다 GitLab에 새 버전이 올라왔는지 확인하고, 있으면 받아서 설치합니다. 받은 파일이 손상되거나 바뀌지 않았는지 확인한 뒤에만 설치합니다. ChatGPT가 명령을 실행 중이거나 내 확인을 기다리는 작업이 있으면 끝난 뒤 설치합니다. 설치하는 동안 1분 정도 연결이 끊겼다가 다시 연결되며, 작업 폴더와 연결 설정은 그대로 유지됩니다.</p>
-<p class="muted" id="updateInfo"></p></section>
-<section aria-labelledby="h-connection"><h2 id="h-connection">ChatGPT의 PC 작업 허용</h2>
+<script>/* iron-laws: ignore[AI-109] theme preference only, not an access decision */ document.documentElement.dataset.theme = localStorage.getItem("cta_admin_theme") === "light" ? "light" : "dark";</script>
+<style>${ADMIN_STYLES}</style></head><body>
+<a class="skip-link" href="#main">본문으로 이동</a>
+<header class="app-header"><div class="brand"><img src="/icon.png" alt="" width="40" height="40" class="logo"><div class="brand-copy"><h1>Connect to Aside</h1><p>ChatGPT와 내 PC의 작업 연결</p></div></div><div class="header-status"><span id="conn" class="pill">연결 방식 확인 중</span><span id="browser" class="pill">브라우저 확인 중</span></div><button id="theme" type="button" aria-pressed="true">밝은 화면</button></header>
+<nav class="section-nav" aria-label="관리 영역"><a href="#panel-connection">연결</a><a href="#panel-appr">승인 대기</a><a href="#panel-proj">작업 폴더</a><a href="#panel-br">브라우저</a><a href="#panel-ops">작업 기록</a><a href="#panel-startup">프로그램 설정</a></nav>
+<main id="main" tabindex="-1"><p id="msg" role="status" aria-live="polite"></p><div class="dashboard"><div class="workspace">
+<section id="panel-connection" tabindex="-1" aria-labelledby="h-connection"><h2 id="h-connection">ChatGPT의 PC 작업 허용</h2>
 <div class="row"><span id="toolAccess" class="pill">확인 중</span><button id="connection" type="button" disabled>확인 중</button></div>
-<p class="muted">허용하면 ChatGPT가 아래에 정한 범위에서 파일을 다루고, 명령을 실행하고, 브라우저를 사용할 수 있습니다. 차단하면 새 요청을 받지 않고 기다리던 승인도 취소합니다. 이 선택은 프로그램을 다시 켜도 유지됩니다. 이미 실행 중인 명령은 위의 ‘실행 중인 명령 중단’으로 멈추세요. 연결 프로그램을 끄려면 오른쪽 아래 아이콘 메뉴의 ‘연결 끄기’를 누르세요.</p>
-<p class="muted">‘새 작업 잠시 멈추기’는 파일을 바꾸거나 명령·브라우저 조작을 시작하는 일을 멈춥니다. 파일 읽기와 상태 확인은 가능합니다.</p></section>
-<section aria-labelledby="h-oauth"><h2 id="h-oauth">ChatGPT 연결 요청</h2><div id="oauth"></div>
+<p class="muted">허용하면 ChatGPT가 아래에 정한 범위에서 파일을 다루고, 명령을 실행하고, 브라우저를 사용할 수 있습니다. 차단하면 새 요청을 받지 않고 기다리던 승인도 취소합니다. 이 선택은 프로그램을 다시 켜도 유지됩니다. 이미 실행 중인 명령은 ‘실행 중인 명령 중단’으로 멈추세요. 연결 프로그램을 끄려면 오른쪽 아래 아이콘 메뉴의 ‘연결 끄기’를 누르세요.</p>
+<p class="muted">‘새 작업 잠시 멈추기’는 파일을 바꾸거나 명령·브라우저 조작을 시작하는 일을 멈춥니다. 파일 읽기와 상태 확인은 가능합니다.</p><div class="row safety-actions"><button id="stop" class="danger">새 작업 잠시 멈추기</button><button id="cancelJobs" class="danger">실행 중인 명령 중단</button></div></section>
+<section id="panel-oauth" tabindex="-1" aria-labelledby="h-oauth"><h2 id="h-oauth">ChatGPT 연결 요청</h2><div id="oauth"></div>
 <p class="muted" id="connectionHelp">내가 ChatGPT에서 요청한 연결인지 확인하고, 두 화면의 확인 코드가 같을 때만 허용하세요. <span id="url"></span></p>
 <div class="row"><span id="clients" class="muted"></span><button id="revoke" class="danger">기존 로그인 연결 해제</button></div></section>
-<section aria-labelledby="h-appr"><h2 id="h-appr">내 확인을 기다리는 작업</h2><p class="muted">ChatGPT가 실행 전에 허락을 요청한 작업입니다. 내용을 확인하고 ‘허용’ 또는 ‘거절’을 누르세요. 남은 시간 안에 선택하지 않으면 실행되지 않습니다.</p><div id="approvals"></div></section>
-<section aria-labelledby="h-proj"><h2 id="h-proj">ChatGPT가 사용할 폴더</h2><p class="muted">작업할 폴더를 등록하고, 파일을 읽거나 바꿀 수 있는지 선택하세요. ‘명령 실행’은 프로그램 실행·설치 같은 PC 작업을 말합니다. 명령은 내 Windows 계정으로 실행되므로 등록한 폴더 밖에도 영향을 줄 수 있습니다.</p><div id="projects"></div>
+<section id="panel-appr" tabindex="-1" aria-labelledby="h-appr"><h2 id="h-appr">내 확인을 기다리는 작업</h2><p class="muted">ChatGPT가 실행 전에 허락을 요청한 작업입니다. 내용을 확인하고 ‘허용’ 또는 ‘거절’을 누르세요. 남은 시간 안에 선택하지 않으면 실행되지 않습니다.</p><div id="approvals"></div></section>
+<section id="panel-proj" tabindex="-1" aria-labelledby="h-proj"><h2 id="h-proj">ChatGPT가 사용할 폴더</h2><p class="muted">작업할 폴더를 등록하고, 파일을 읽거나 바꿀 수 있는지 선택하세요. ‘명령 실행’은 프로그램 실행·설치 같은 PC 작업을 말합니다. 명령은 내 Windows 계정으로 실행되므로 등록한 폴더 밖에도 영향을 줄 수 있습니다.</p><div id="projects"></div>
 <form id="addForm" class="row" style="margin-top:12px"><label>폴더 경로 <input id="root" size="44" required placeholder="C:\Users\...\my-project"></label>
 <label>이름 <input id="pname" size="14"></label><label>허용 범위 <select id="preset"><option value="full-access">파일 변경 + 명령 바로 실행</option><option value="full-write">파일 변경 + 명령은 내 확인 후 실행</option><option value="files-only">파일만 변경, 명령 실행 안 함</option><option value="read-only">파일 내용 보기만</option></select></label>
 <button class="primary">폴더 등록</button></form><p class="muted">‘비밀번호·키 파일’은 로그인 정보나 API 키 등이 담길 수 있는 파일입니다. 따로 허용하지 않으면 읽기·변경·업로드를 차단합니다. ‘1시간 확인 생략’은 명령 실행 전 확인만 잠시 생략하며, 시간이 끝나면 다시 내 확인을 받습니다.</p></section>
-<section aria-labelledby="h-br"><h2 id="h-br">ChatGPT의 Aside 브라우저 사용</h2><p class="muted">Aside 브라우저에서 페이지를 읽고 버튼을 누르는 일을 허용합니다. ‘전송’은 글 게시나 양식 제출, ‘업로드’는 사이트에 파일 올리기를 뜻합니다.</p><form id="brForm" class="row">
+<section id="panel-br" tabindex="-1" aria-labelledby="h-br"><h2 id="h-br">ChatGPT의 Aside 브라우저 사용</h2><p class="muted">Aside 브라우저에서 페이지를 읽고 버튼을 누르는 일을 허용합니다. ‘전송’은 글 게시나 양식 제출, ‘업로드’는 사이트에 파일 올리기를 뜻합니다.</p><form id="brForm" class="row">
 <label>허용 범위 <select id="bAccess"><option value="off">사용 안 함</option><option value="observe">페이지 내용 보기만</option><option value="control">조작 허용 (전송·업로드 확인)</option><option value="full">전송·파일 올리기까지 바로 실행</option></select></label>
 <label>접속을 허용할 사이트 주소 <input id="bOrigins" size="30" placeholder="https://example.com" aria-describedby="siteHelp"></label>
 <label id="localAddressField">이 PC의 접근 허용 주소 목록 <textarea id="bAddresses" rows="3" placeholder="http://127.0.0.1:10100" aria-describedby="portHelp" spellcheck="false"></textarea></label>
@@ -54,14 +33,22 @@ button:disabled{opacity:.6;cursor:wait}label{max-width:100%}input,select{max-wid
 <p class="muted" id="portHelp">한 줄에 주소 하나씩 입력한 뒤 ‘설정 저장’을 누르세요. OpenCodex는 ‘OpenCodex 주소 추가’를 누르면 http://127.0.0.1:10100이 목록에 들어갑니다. 기존처럼 10100 같은 번호만 입력하거나 쉼표로 구분해도 됩니다. 저장하면 같은 번호를 쓰는 localhost·127.0.0.1 등의 이 PC 주소를 허용합니다. 목록에서 주소를 지우고 저장하면 해당 번호의 접근을 차단합니다. Connect to Aside 자체의 관리·연결 주소는 허용할 수 없습니다.</p>
 <p class="muted">페이지를 읽으려면 주소를 허용하고 해당 프로그램도 실행해야 합니다. 파일 올리기에는 위의 폴더·파일 권한도 필요합니다. <span class="nowrap">‘조작 허용’은</span> 글 전송과 파일 올리기 전에 내 확인을 받습니다.</p>
 <p class="muted" id="bDetail"></p>
+${BROWSER_SETTINGS_HTML}
 <div class="row"><button id="browserProbe" type="button" disabled aria-describedby="probeHelp">브라우저 연결 점검</button><span id="probeState" class="pill" role="status" aria-live="polite">아직 점검하지 않음</span></div>
 <p class="muted" id="probeHelp">허용된 탭 목록만 조회합니다. 탭을 열거나 이동·새로고침·클릭·입력하지 않습니다. 성공해도 모든 사이트의 로그인이나 조작 가능 여부를 보장하지 않습니다.</p>
 <p class="muted" id="probeDetail"></p><p class="muted" id="browserActivity"></p><p class="muted" id="browserError"></p>
 <details><summary>브라우저 실행 통계와 진단 정보</summary><div id="browserStats"></div>
 <p class="muted">통계는 이 프로그램의 프로세스 시작 이후 집계입니다. MCP 요청과 내부 REPL 호출은 다른 계층이므로 합산하지 않습니다. 성공은 해당 계층의 응답 검증 완료이며, 실패해도 외부 변경이 없었다는 뜻은 아닙니다. 변경 여부는 최근 작업 기록에서 확인하세요.</p>
 <p class="muted" id="browserTools"></p><p class="muted" id="browserCli"></p></details></section>
-<section aria-labelledby="h-ops"><h2 id="h-ops">최근 작업 기록</h2><p class="muted">ChatGPT가 요청한 변경 작업과 처리 결과입니다. ‘변경 여부 확인 필요’가 표시되면 실제 파일이나 페이지를 확인한 뒤 다시 요청하세요.</p><div id="ops"></div></section>
-</main>
+${WORKFLOWS_HTML}
+<section id="panel-ops" tabindex="-1" aria-labelledby="h-ops"><h2 id="h-ops">최근 작업 기록</h2><p class="muted">ChatGPT가 요청한 변경 작업과 처리 결과입니다. ‘변경 여부 확인 필요’가 표시되면 실제 파일이나 페이지를 확인한 뒤 다시 요청하세요.</p><div id="ops"></div></section>
+</div><aside class="settings-rail" aria-label="프로그램 설정"><section id="panel-startup" tabindex="-1" aria-labelledby="h-startup"><h2 id="h-startup">PC를 켤 때 자동 실행</h2>
+<form id="startupForm" class="row"><label><input id="startupEnabled" type="checkbox" disabled> Windows 시작 시 자동 실행</label><button id="startupSave" class="primary" disabled>설정 저장</button><span id="startupState" class="pill">확인 중</span></form>
+<p class="muted" id="startupHelp">체크하면 Windows에 로그인할 때 프로그램이 자동으로 켜집니다. 창은 작업 표시줄 오른쪽 아래 아이콘으로 숨겨지고, ChatGPT 연결을 준비합니다. 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다.</p></section>
+<section id="panel-update" tabindex="-1" aria-labelledby="h-update"><h2 id="h-update">자동 업데이트</h2>
+<form id="updateForm" class="row"><label><input id="updateEnabled" type="checkbox" disabled> 새 버전이 나오면 자동으로 업데이트</label><button id="updateSave" class="primary" disabled>설정 저장</button><span id="updateState" class="pill">확인 중</span></form>
+<p class="muted">체크하면 프로그램이 켜져 있는 동안 6시간마다 GitLab에 새 버전이 올라왔는지 확인하고, 있으면 받아서 설치합니다. 받은 파일이 손상되거나 바뀌지 않았는지 확인한 뒤에만 설치합니다. ChatGPT가 명령을 실행 중이거나 내 확인을 기다리는 작업이 있으면 끝난 뒤 설치합니다. 설치하는 동안 1분 정도 연결이 끊겼다가 다시 연결되며, 작업 폴더와 연결 설정은 그대로 유지됩니다.</p>
+<p class="muted" id="updateInfo"></p></section><p id="mode" class="muted">ChatGPT와 내 PC 연결</p></aside></div></main>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -168,6 +155,8 @@ async function refresh() {
   $("projects").innerHTML = s.projects.length ? "<table><tr><th>폴더 이름</th><th>폴더 위치</th><th>파일 사용</th><th>명령 실행</th><th>비밀번호·키 파일</th><th></th></tr>" + s.projects.map((p) => "<tr><td>" + esc(p.name) + "<br><code>" + esc(p.id) + "</code></td><td class='mono'>" + esc(p.root) + "</td><td><select aria-label='파일 사용 범위' data-proj='" + p.id + "' data-k='files'>" + ["off", "read", "write"].map((v) => "<option value='" + v + "'" + (p.permissions.files === v ? " selected" : "") + ">" + permLabel.files[v] + "</option>").join("") + "</select></td><td><select aria-label='명령 실행 범위' data-proj='" + p.id + "' data-k='commands'>" + ["off", "approve", "full"].map((v) => "<option value='" + v + "'" + (p.permissions.commands === v ? " selected" : "") + ">" + permLabel.commands[v] + "</option>").join("") + "</select>" + fullCell(p) + "</td><td><select aria-label='비밀번호·키 파일 사용' data-proj='" + p.id + "' data-k='allowSensitiveFiles'><option value='false'" + (!p.permissions.allowSensitiveFiles ? " selected" : "") + ">차단</option><option value='true'" + (p.permissions.allowSensitiveFiles ? " selected" : "") + ">허용</option></select></td><td><button class='danger' data-del='" + p.id + "'>등록 해제</button></td></tr>").join("") + "</table>" : "<p class='empty'>등록된 작업 폴더가 없습니다.</p>";
   if (!browserDirty && document.activeElement?.closest("#brForm") == null) { $("bAccess").value = s.browserConfig.access; $("bOrigins").value = s.browserConfig.allowedOrigins.join(","); $("bAddresses").value = s.browserConfig.allowedLoopbackPorts.map((port) => "http://127.0.0.1:" + port).join("\n"); }
   renderBrowserDiagnostics(s);
+  renderBrowserSettings(s);
+  renderWorkflows(s);
   $("ops").innerHTML = s.operations.length ? "<table><tr><th>시간</th><th>작업</th><th>작업 폴더</th><th>처리 결과</th><th>실제 변경</th></tr>" + s.operations.map((o) => "<tr><td>" + esc(new Date(o.createdAt).toLocaleString()) + "</td><td title='" + esc(o.tool) + "'>" + esc(toolLabel[o.tool] || "기타 작업") + "</td><td>" + esc(projectName(s, o.projectId)) + "</td><td>" + esc(statusLabel[o.status] || "결과 확인 필요") + (o.error ? " <span class='muted'>문제 코드: " + esc(o.error.code) + "</span>" : "") + "</td><td>" + esc(effectLabel[o.effect] || "변경 여부 확인 필요") + "</td></tr>").join("") + "</table>" : "<p class='empty'>아직 기록된 작업이 없습니다.</p>";
   window.scrollTo(0, y);
 }
@@ -231,6 +220,8 @@ $("brForm").addEventListener("submit", async (e) => {
   } catch (err) { $("browserSaveState").textContent = "주소를 확인한 뒤 다시 저장하세요"; say(err.message, true); }
   finally { fields.forEach((field) => { field.disabled = false; }); busy = false; refresh(); }
 });
+${BROWSER_SETTINGS_SCRIPT}
+${WORKFLOWS_SCRIPT}
 refresh(); setInterval(refresh, 3000);
 </script></body></html>`;
 

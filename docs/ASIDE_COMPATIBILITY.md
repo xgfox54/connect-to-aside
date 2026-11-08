@@ -1,5 +1,23 @@
 # Aside 호환성
 
+## 2026-11-08 소스 업데이트
+
+Windows x64에서 Aside Browser 1.0.1022.1, CLI 1.26.1107.24 확인. 실제 CLI의 `repl` 입력 형식은 `{title, code, profile_id?}`이며 브리지의 호출은 `{title, code}` 유지.
+
+- 브라우저 작업은 `aside mcp --host local`의 `repl`만 사용. 관리 페이지의 프로필 조회는 `aside host profiles --host local --json`으로 로컬 메타데이터만 조회.
+- 입력 형식의 새 선택 항목 허용. 새 필수 항목, 문자열 제한, 지원하지 않는 조건 제약은 차단. 확인된 형식 해시의 수동 승인 유지.
+- 설치 경로 변경 감지 후 진행 중인 요청 종료를 기다려 연결 교체. 연결 교체 시 이전 스냅샷 무효화. 변경 요청 자동 재시도 없음.
+- ARM64 버전 폴더 우선 탐색과 x64 폴더 대체 탐색 구현. ARM64 실기기 미검증.
+- 캡처는 내부 `Aside.controlTab` 기능에 의존. 기능·대상 확인 후 캡처하며 준비 단계 오류에도 이전 탭 복원 시도. 복원 결과는 `restoredPreviousTab`으로 제공.
+
+실제 기능 26건과 연속 캡처 19회 통과. 상세 범위와 한계는 [업데이트 검증 기록](ASIDE_UPDATE_2026-11-08.md) 참고.
+
+공식 자료: [CLI·daemon 변경 이력](https://docs.aside.com/changelog/components), [브라우저 변경 이력](https://docs.aside.com/changelog/native), [개발자 설정](https://docs.aside.com/help/developers). 공개 변경 이력과 실제 설치 버전은 갱신 시점이 다를 수 있어 실행 중인 CLI 응답을 함께 확인함.
+
+## 2026-09-27~28 기록
+
+아래 내용은 당시 구현과 관측 결과이며 현재 동작은 위 항목 기준.
+
 측정일 2026-09-27~28, Windows 11 (10.0.26200) x64.
 
 | 항목 | 관측값 |

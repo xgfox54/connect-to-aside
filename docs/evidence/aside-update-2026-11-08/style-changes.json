@@ -1,0 +1,24 @@
+{
+    "version":  "1.1.0",
+    "audience":  "technical",
+    "genre":  "team",
+    "ruleCount":  37,
+    "activeRuleCount":  30,
+    "checkedFiles":  1,
+    "unresolved":  0,
+    "errorCount":  0,
+    "checks":  [
+                   {
+                       "file":  "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\docs\\evidence\\aside-update-2026-11-08\\style-input.txt",
+                       "sha256":  "76bf6f7d6dd34f382adf934d790ca6c9b5e5c58d4640f7c29d0be5c8864319c8",
+                       "segments":  100
+                   }
+               ],
+    "findings":  [
+
+                 ],
+    "errors":  [
+
+               ],
+    "exitCode":  0
+}

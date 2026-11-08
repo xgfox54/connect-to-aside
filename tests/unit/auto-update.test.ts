@@ -211,12 +211,14 @@ describe('busy check before installing', () => {
   });
 
   it('reports running commands or pending approvals as busy and nothing as idle', async () => {
-    let status = { runningJobs: 1, pendingApprovals: 0 };
+    let status = { runningJobs: 1, pendingApprovals: 0, runningWorkflows: 0 };
     const srv = await bridge((res) => res.end(JSON.stringify({ status })));
     expect(await bridgeBusy()).toBe(true);
-    status = { runningJobs: 0, pendingApprovals: 1 };
+    status = { runningJobs: 0, pendingApprovals: 1, runningWorkflows: 0 };
     expect(await bridgeBusy()).toBe(true);
-    status = { runningJobs: 0, pendingApprovals: 0 };
+    status = { runningJobs: 0, pendingApprovals: 0, runningWorkflows: 1 };
+    expect(await bridgeBusy()).toBe(true);
+    status = { runningJobs: 0, pendingApprovals: 0, runningWorkflows: 0 };
     expect(await bridgeBusy()).toBe(false);
     await close(srv);
   });

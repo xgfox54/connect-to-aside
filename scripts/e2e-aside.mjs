@@ -108,6 +108,7 @@ try {
   check("E12", "unexpected error", false, err.message);
 }
 await core.aside.close();
-mkdirSync("docs/evidence", { recursive: true });
-writeFileSync("docs/evidence/e2e-aside.json", JSON.stringify({ build: buildEvidence(), at: new Date().toISOString(), asideState: core.aside.state, elapsedMs: Date.now() - t0, results }, null, 2));
+const evidenceDir = process.env.CTA_EVIDENCE_DIR ?? "docs/evidence";
+mkdirSync(evidenceDir, { recursive: true });
+writeFileSync(join(evidenceDir, "e2e-aside.json"), JSON.stringify({ build: buildEvidence(), at: new Date().toISOString(), asideState: core.aside.state, elapsedMs: Date.now() - t0, results }, null, 2));
 process.exit(results.every((r) => r.result === "pass") ? 0 : 1);

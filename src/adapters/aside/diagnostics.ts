@@ -18,6 +18,7 @@ export interface CallOptions<T = unknown> {
   readonly timeoutMs?: number;
   readonly requireImage?: boolean;
   readonly beforeCall?: () => void;
+  readonly generation?: number;
 }
 // These counters deliberately mutate for the lifetime of this adapter/process.
 export interface CallCounters { attempted: number; succeeded: number; failed: number; inFlight: number }

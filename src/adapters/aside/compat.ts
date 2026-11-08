@@ -10,6 +10,9 @@ export type ReplCompatibility =
 
 type JsonObject = Record<string, unknown>;
 const isObject = (value: unknown): value is JsonObject => typeof value === "object" && value !== null && !Array.isArray(value);
+const annotations = ["title", "description", "$comment", "default", "examples", "deprecated", "readOnly", "writeOnly"];
+const rootKeywords = new Set([...annotations, "type", "properties", "required", "additionalProperties", "$schema", "$id", "$defs", "definitions"]);
+const stringKeywords = new Set([...annotations, "type"]);
 
 /**
  * verifiedHash: the schema this release was tested with; acceptedHash: a schema the user accepted with
@@ -29,12 +32,16 @@ function structuralProblem(schema: unknown): string | null {
   if (!isObject(schema)) return "repl input schema is missing";
   if (schema.type !== "object") return "repl input is no longer an object";
   if (!isObject(schema.properties)) return "repl input schema has no properties";
+  const rootConstraint = Object.keys(schema).find((key) => !rootKeywords.has(key));
+  if (rootConstraint) return `repl has an unsupported root constraint '${rootConstraint}'`;
   for (const field of SENT_REPL_FIELDS) {
     const property = schema.properties[field];
     if (!isObject(property)) return `repl no longer accepts '${field}'`;
     if (property.type !== "string") return `repl '${field}' is no longer a string`;
     if ("enum" in property || "const" in property || "pattern" in property) return `repl '${field}' now restricts its value`;
     if (field === "code" && "maxLength" in property) return "repl now limits the code length";
+    const constraint = Object.keys(property).find((key) => !stringKeywords.has(key) && !(key === "minLength" && property[key] === 0));
+    if (constraint) return `repl '${field}' has an unsupported constraint '${constraint}'`;
   }
   const required = schema.required;
   if (!Array.isArray(required) || !required.every((name) => typeof name === "string")) return "repl required list is missing";

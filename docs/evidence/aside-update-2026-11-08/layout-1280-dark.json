@@ -1,0 +1,9 @@
+{
+  "width": 1280,
+  "theme": "dark",
+  "overflow": false,
+  "focus": "browserProfile",
+  "focusStyle": "solid",
+  "focusWidth": "3px",
+  "buttonsFit": true
+}

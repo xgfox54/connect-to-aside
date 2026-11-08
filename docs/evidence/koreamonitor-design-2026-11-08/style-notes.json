@@ -1,0 +1,20 @@
+{
+  "version": "1.1.0",
+  "audience": "technical",
+  "genre": "team",
+  "ruleCount": 37,
+  "activeRuleCount": 30,
+  "checkedFiles": 1,
+  "unresolved": 0,
+  "errorCount": 0,
+  "checks": [
+    {
+      "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\.tmp\\ui-change-notes.md",
+      "sha256": "9563ea704c5af1dac7cf7737691095d2c10db2371397654511889e39c920b2ad",
+      "segments": 4
+    }
+  ],
+  "findings": [],
+  "errors": [],
+  "exitCode": 0
+}

@@ -1,0 +1,138 @@
+{
+  "chain": [
+    {
+      "tag": "H2",
+      "class": "text-[12px] font-semibold tracking-[0.14em] text-muted-foreground uppercase",
+      "bg": "rgba(0, 0, 0, 0)",
+      "border": "rgba(255, 255, 255, 0.08)",
+      "radius": "0px",
+      "padding": "0px"
+    },
+    {
+      "tag": "HEADER",
+      "class": "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/60 px-3 py-2",
+      "bg": "rgba(0, 0, 0, 0)",
+      "border": "oklab(0.999994 0.0000455678 0.0000200868 / 0.0470588)",
+      "radius": "0px",
+      "padding": "8px 12px"
+    },
+    {
+      "tag": "DIV",
+      "class": "group/card rounded-xl text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl panel-glow flex h-full min-h-0 flex-col gap-0 overflow-hidden bg-card/80 py-0 backdrop-blur-sm",
+      "bg": "oklab(0.188081 0.0016512 -0.00579907 / 0.8)",
+      "border": "rgba(255, 255, 255, 0.08)",
+      "radius": "16.8px",
+      "padding": "0px"
+    },
+    {
+      "tag": "SECTION",
+      "class": "order-3 h-[440px] lg:order-none lg:col-start-1 lg:col-span-3 lg:row-start-1 lg:row-span-3 lg:h-auto",
+      "bg": "rgba(0, 0, 0, 0)",
+      "border": "rgba(255, 255, 255, 0.08)",
+      "radius": "0px",
+      "padding": "0px"
+    },
+    {
+      "tag": "MAIN",
+      "class": "grid flex-1 grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 lg:min-h-0 lg:grid-cols-12 lg:grid-rows-6",
+      "bg": "rgba(0, 0, 0, 0)",
+      "border": "rgba(255, 255, 255, 0.08)",
+      "radius": "0px",
+      "padding": "16px"
+    }
+  ],
+  "vars": [
+    [
+      "--border",
+      "#ffffff14"
+    ],
+    [
+      "--sidebar-primary-foreground",
+      "#06282e"
+    ],
+    [
+      "--card",
+      "#131316"
+    ],
+    [
+      "--primary-foreground",
+      "#06282e"
+    ],
+    [
+      "--card-foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--sidebar-accent-foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--muted",
+      "#1a1a1f"
+    ],
+    [
+      "--accent-foreground",
+      "#a5f3fc"
+    ],
+    [
+      "--sidebar-foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--radius",
+      ".75rem"
+    ],
+    [
+      "--popover-foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--color-background",
+      "#0a0a0b"
+    ],
+    [
+      "--sidebar-primary",
+      "#22d3ee"
+    ],
+    [
+      "--secondary-foreground",
+      "#d4d4d8"
+    ],
+    [
+      "--background",
+      "#0a0a0b"
+    ],
+    [
+      "--color-secondary",
+      "#1c1c21"
+    ],
+    [
+      "--sidebar-border",
+      "#ffffff14"
+    ],
+    [
+      "--muted-foreground",
+      "#8b8b95"
+    ],
+    [
+      "--tw-border-style",
+      "solid"
+    ],
+    [
+      "--color-foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--primary",
+      "#22d3ee"
+    ],
+    [
+      "--foreground",
+      "#e8e8ea"
+    ],
+    [
+      "--secondary",
+      "#1c1c21"
+    ]
+  ]
+}

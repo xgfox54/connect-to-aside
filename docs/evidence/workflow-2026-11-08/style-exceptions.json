@@ -1,0 +1,146 @@
+[
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\commands\\environment.ts",
+    "sha256": "d60a72a51f59da87c75d6637e67e47f7297b307900cbc8c244bf2dfcdac0973d",
+    "rule": "S02",
+    "location": "line:21",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\mcp\\catalog.ts",
+    "sha256": "35390b3fe07e1ee836881961dde7c1ad55de868928475684468bcf0b35430433",
+    "rule": "S02",
+    "location": "line:29",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\journal.ts",
+    "sha256": "5cd5f0b4feee8990cb1a2c9d8d6f4446141076c3767135dd3d2c072ae316f4a5",
+    "rule": "S02",
+    "location": "line:30",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\journal.ts",
+    "sha256": "5cd5f0b4feee8990cb1a2c9d8d6f4446141076c3767135dd3d2c072ae316f4a5",
+    "rule": "S02",
+    "location": "line:33",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\outcome.ts",
+    "sha256": "eb3e02adf4443ec70c2331ac5dbbc67f1423e17d899120f149452d66c77bc1f9",
+    "rule": "S02",
+    "location": "line:12",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:113",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:124",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:146",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:149",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:150",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:151",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:171",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:175",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:39",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:41",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:55",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\src\\workflows\\runner.ts",
+    "sha256": "0b235d13e19904f1fa90ec5c9525d73d5e5ef6692fc9ac538f11bc2b44d97df7",
+    "rule": "S02",
+    "location": "line:92",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  },
+  {
+    "file": "C:\\Users\\USER\\Documents\\Codex\\2026-10-03\\new-chat-2\\work\\gitlab-connect-to-aside\\tests\\integration\\workflows.test.ts",
+    "sha256": "5ffbf9e40609cb45f79783578d93287235283fa01d26807189919cf04361c91f",
+    "rule": "S02",
+    "location": "line:66",
+    "match": "...",
+    "reason": "TypeScript spread or rest syntax; not prose punctuation."
+  }
+]

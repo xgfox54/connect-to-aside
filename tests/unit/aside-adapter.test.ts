@@ -209,7 +209,7 @@ describe("Aside adapter using SDK wire transport", () => {
     config.browser.profileId = "work-profile";
     await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
     await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
-    expect(launches).toEqual([["mcp"], ["mcp", "--account", "u1", "--profile", "work-profile"]]);
+    expect(launches).toEqual([["mcp", "--host", "local"], ["mcp", "--host", "local", "--account", "u1", "--profile", "work-profile"]]);
     expect(adapter.state.profile).toEqual({ account: "u1", profileId: "work-profile" });
   });
   it("counts a missing screenshot image as failure", async () => {

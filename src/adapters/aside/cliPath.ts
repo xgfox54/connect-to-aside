@@ -27,7 +27,9 @@ function newerFirst(a: string, b: string): number {
   return 0;
 }
 
-export function resolveAsideCli(configured: string | null, localAppData: string | undefined, fs: CliFs = nodeFs): AsideCliLocation {
+export interface CliEnvironment { readonly fs?: CliFs; readonly architecture?: string }
+export function resolveAsideCli(configured: string | null, localAppData: string | undefined, environment: CliEnvironment = {}): AsideCliLocation {
+  const fs = environment.fs ?? nodeFs;
   if (configured) return { path: configured, via: fs.exists(configured) ? "configured" : "missing" };
   const root = join(localAppData ?? "", "Aside", "CLI");
   const current = join(root, "current");
@@ -39,13 +41,16 @@ export function resolveAsideCli(configured: string | null, localAppData: string 
   } catch { // iron-laws: ignore[IL-301] current is a plain folder or missing; the checks below cover both
   }
   if (fs.exists(linked)) return { path: linked, via: "current" };
-  const versions = join(root, "versions", "win-x64");
-  try {
-    for (const name of fs.list(versions).sort(newerFirst)) {
-      const candidate = join(versions, name, "aside.exe");
-      if (fs.exists(candidate)) return { path: candidate, via: "versions" };
+  const platforms = (environment.architecture ?? process.arch) === "arm64" ? ["win-arm64", "win-x64"] : ["win-x64"];
+  for (const platform of platforms) {
+    const versions = join(root, "versions", platform);
+    try {
+      for (const name of fs.list(versions).filter((name) => /^\d+(?:\.\d+)+$/.test(name)).sort(newerFirst)) {
+        const candidate = join(versions, name, "aside.exe");
+        if (fs.exists(candidate)) return { path: candidate, via: "versions" };
+      }
+    } catch { // iron-laws: ignore[IL-301] a missing architecture directory permits the next supported layout
     }
-  } catch { // iron-laws: ignore[IL-301] no versions folder means no installed CLI; reported as missing
   }
   return { path: linked, via: "missing" };
 }

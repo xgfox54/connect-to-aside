@@ -7,7 +7,7 @@ export const batchSchema = snapshotSchema.extend({
   executed: z.array(z.number().int().nonnegative()),
   stopped: z.object({ index: z.number().int().nonnegative(), reason: z.enum(["target_not_found", "target_ambiguous", "page_changed"]), matches: z.number().int().nonnegative().optional() }).nullable(),
 });
-export const screenshotSchema = z.object({ url: z.string(), title: z.string() });
+export const screenshotSchema = z.object({ url: z.string(), title: z.string(), restoredPreviousTab: z.boolean().nullable().optional() });
 export const downloadSchema = z.object({ url: z.url(), contentType: z.string().nullable(), size: z.number().int().nonnegative().max(25 * 1024 * 1024), base64: z.string() }).refine(
   (value) => /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value.base64) && Buffer.from(value.base64, "base64").length === value.size,
   "download byte count must match valid base64",

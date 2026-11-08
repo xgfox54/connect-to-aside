@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { BridgeConfig } from "../../core/config.js";
-import { BridgeError, newId, nowIso, sha256, stableStringify } from "../../core/util.js";
+import { BridgeError, Mutex, newId, nowIso, sha256, stableStringify } from "../../core/util.js";
 import { resolveAsideCli, type AsideCliLocation, type CliFs } from "./cliPath.js";
 import { checkReplSchema } from "./compat.js";
 import { bounded, BrowserFailure, counters, parseJson, parseResponse, transportFailure, type BrowserDiagnostic, type CallCounters, type CallOptions } from "./diagnostics.js";
@@ -58,14 +58,17 @@ const connectionFactory: AsideConnectionFactory = {
 
 /** Arguments for `aside mcp`; the profile is chosen once per connection so the REPL keeps its tabs and variables. */
 export function asideMcpArgs(browser: Pick<BridgeConfig["browser"], "account" | "profileId">): string[] {
-  return ["mcp", ...(browser.account ? ["--account", browser.account] : []), ...(browser.profileId ? ["--profile", browser.profileId] : [])];
+  return ["mcp", "--host", "local", ...(browser.account ? ["--account", browser.account] : []), ...(browser.profileId ? ["--profile", browser.profileId] : [])];
 }
 export class AsideAdapter {
   private client: Client | null = null;
   private clientArgs = "";
+  private clientPath = "";
+  private generation = 0;
+  private readonly requests = new Mutex();
   private connecting: Promise<Client> | null = null;
   readonly callCounts: Record<string, number> = {};
-  readonly snapshots = new Map<string, { snapshotId: string; url: string; epoch: number | null; at: string }>();
+  readonly snapshots = new Map<string, { snapshotId: string; url: string; epoch: number | null; generation: number; at: string }>();
   state: BrowserRuntimeState;
   constructor(private readonly cfg: () => BridgeConfig, private readonly factory: AsideConnectionFactory = connectionFactory) {
     const location = this.locateCli();
@@ -73,8 +76,13 @@ export class AsideAdapter {
       replSchemaHash: null, replCompatibility: null, replOptionalFields: [], checkedAt: null,
       backend: "aside_repl", lastSuccessAt: null, lastFailureAt: null, lastError: null, replStats: { startedAt: nowIso(), ...counters(), diagnostic: counters() } };
   }
-  locateCli(): AsideCliLocation { return resolveAsideCli(this.cfg().browser.asideCli, process.env.LOCALAPPDATA, this.factory.fs); }
+  locateCli(): AsideCliLocation { return resolveAsideCli(this.cfg().browser.asideCli, process.env.LOCALAPPDATA, { fs: this.factory.fs }); }
   cliPath(): string { return this.locateCli().path; }
+  installation() {
+    const location = this.locateCli();
+    const version = /[\\/]versions[\\/]win-(?:x64|arm64)[\\/](\d+(?:\.\d+)+)[\\/]aside\.exe$/i.exec(location.path)?.[1] ?? null;
+    return { ...location, version, updatePending: this.client !== null && this.clientPath !== location.path, host: "local" as const };
+  }
   private profile(): BrowserRuntimeState["profile"] { const b = this.cfg().browser; return { account: b.account ?? null, profileId: b.profileId ?? null }; }
   private failure(error: BrowserFailure): void {
     this.state.lastFailureAt = error.diagnostic.at;
@@ -89,7 +97,8 @@ export class AsideAdapter {
     Object.assign(this.state, { cliPath: cli, cliResolvedVia: location.via, profile: this.profile() });
     this.state.checkedAt = nowIso();
     if (location.via === "missing") throw new BrowserFailure("BROWSER_UNAVAILABLE", "cli_missing", "Aside CLI is unavailable; check the configured installation.");
-    const { client, transport } = this.factory.create(cli, asideMcpArgs(this.cfg().browser));
+    const args = asideMcpArgs(this.cfg().browser);
+    const { client, transport } = this.factory.create(cli, args);
     let closed = false;
     client.onclose = () => {
       closed = true;
@@ -110,7 +119,10 @@ export class AsideAdapter {
       if (!compatibility.ok) throw new BrowserFailure("BROWSER_BLOCKED", "schema", `Aside repl schema is not compatible (${compatibility.reason}); update Connect to Aside or check compatibility before accepting it.`);
       if (closed) throw new BrowserFailure("BROWSER_CALL_FAILED", "connection_closed", "Aside MCP closed during connection verification.");
       this.client = client;
-      this.clientArgs = JSON.stringify(asideMcpArgs(this.cfg().browser));
+      this.clientArgs = JSON.stringify(args);
+      this.clientPath = cli;
+      this.generation++;
+      this.snapshots.clear();
       this.state.state = "ready";
       this.state.detail = "connected to aside mcp (repl only)";
       return client;
@@ -120,8 +132,8 @@ export class AsideAdapter {
     }
   }
   private async ensure(timeoutMs: number): Promise<Client> {
-    // A changed account or profile setting takes effect on the next request with a fresh connection.
-    if (this.client && this.clientArgs !== JSON.stringify(asideMcpArgs(this.cfg().browser))) {
+    // Requests are serialized, so replacement only occurs after the previous request has completed.
+    if (this.client && (this.clientPath !== this.locateCli().path || this.clientArgs !== JSON.stringify(asideMcpArgs(this.cfg().browser)))) {
       const previous = this.client;
       this.client = null;
       this.snapshots.clear();
@@ -134,12 +146,26 @@ export class AsideAdapter {
   private async execute<T>(request: { title: string; code: string; options: CallOptions<T> }, parse: (result: ReplResult) => T): Promise<T> {
     const timeoutMs = Math.max(1, Math.min(request.options.timeoutMs ?? 130_000, 130_000));
     const deadline = Date.now() + timeoutMs;
+    const args = JSON.stringify(asideMcpArgs(this.cfg().browser));
+    let expired = false;
+    const queued = this.requests.run(async () => {
+      if (expired || Date.now() >= deadline) throw new BrowserFailure("BROWSER_CALL_FAILED", "timeout", "Browser request expired before dispatch; no browser action was sent.");
+      return this.executeCall({ ...request, options: { ...request.options, timeoutMs: deadline - Date.now() } }, (result) => parse(result), args);
+    });
+    try { return await bounded(queued, timeoutMs); }
+    finally { expired = true; }
+  }
+  private async executeCall<T>(request: { title: string; code: string; options: CallOptions<T> }, parse: (result: ReplResult) => T, args: string): Promise<T> {
+    const timeoutMs = Math.max(1, Math.min(request.options.timeoutMs ?? 130_000, 130_000));
+    const deadline = Date.now() + timeoutMs;
     const stats = this.state.replStats;
     const counts = request.options.purpose === "diagnostic" ? [stats, stats.diagnostic] : [stats];
     let attempted = false;
     let client: Client | undefined;
     try {
       client = await this.ensure(Math.min(timeoutMs, 15_000));
+      if (this.clientArgs !== args || args !== JSON.stringify(asideMcpArgs(this.cfg().browser))) throw new BrowserFailure("STALE_SNAPSHOT", "task", "Browser profile changed before dispatch; observe the selected profile again.");
+      if (request.options.generation !== undefined && request.options.generation !== this.generation) throw new BrowserFailure("STALE_SNAPSHOT", "task", "Aside connection changed; observe the tab again before acting.");
       request.options.beforeCall?.();
       this.callCounts[REPL_TOOL] = (this.callCounts[REPL_TOOL] ?? 0) + 1;
       for (const count of counts) { count.attempted++; count.inFlight++; }
@@ -171,15 +197,15 @@ export class AsideAdapter {
     return this.execute({ title, code, options }, (result) => result);
   }
   async json<T>(title: string, code: string, options: CallOptions<T> = {}): Promise<{ value: T; images: ReplResult["images"] }> {
-    const resultOptions: CallOptions<{ value: T; images: ReplResult["images"] }> = { purpose: options.purpose, timeoutMs: options.timeoutMs, beforeCall: options.beforeCall };
+    const resultOptions: CallOptions<{ value: T; images: ReplResult["images"] }> = { purpose: options.purpose, timeoutMs: options.timeoutMs, beforeCall: options.beforeCall, generation: options.generation };
     return this.execute({ title, code, options: resultOptions }, (result) => ({ value: parseJson(result, options), images: result.images }));
   }
   recordSnapshot(targetId: string, url: string, epoch: number | null = null): string {
     const snapshotId = newId("snap");
-    this.snapshots.set(targetId, { snapshotId, url, epoch, at: nowIso() });
+    this.snapshots.set(targetId, { snapshotId, url, epoch, generation: this.generation, at: nowIso() });
     return snapshotId;
   }
-  requireSnapshot(targetId: string, snapshotId: string): { snapshotId: string; url: string; epoch: number | null } {
+  requireSnapshot(targetId: string, snapshotId: string): { snapshotId: string; url: string; epoch: number | null; generation: number } {
     const snapshot = this.snapshots.get(targetId);
     if (!snapshot || snapshot.snapshotId !== snapshotId) throw new BridgeError("STALE_SNAPSHOT", "snapshotId is not the latest for this tab; call browser_observe and use the new refs");
     return snapshot;

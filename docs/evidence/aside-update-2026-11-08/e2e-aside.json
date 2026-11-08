@@ -1,0 +1,204 @@
+{
+  "build": {
+    "version": "1.3.0",
+    "sourceSha256": "815e8f301747b54cc13087b46837df0443247c5eebb65592d537eddd3b6917ce",
+    "node": "v24.22.1"
+  },
+  "at": "2026-11-08T04:18:24.250Z",
+  "asideState": {
+    "state": "not_started",
+    "detail": "browser connection closed",
+    "cliPath": "C:\\Users\\USER\\AppData\\Local\\Aside\\CLI\\versions\\win-x64\\1.26.1107.24\\aside.exe",
+    "cliResolvedVia": "current_link",
+    "profile": {
+      "account": null,
+      "profileId": null
+    },
+    "serverVersion": "1.26.1107.24",
+    "toolsAdvertised": [
+      "browser_profiles",
+      "repl",
+      "memory_search",
+      "exec"
+    ],
+    "replSchemaHash": "ed9b80e308eeeae8765b571f9f481f2abdca705351bca82c359492573926dfa0",
+    "replCompatibility": "verified",
+    "replOptionalFields": [
+      "profile_id"
+    ],
+    "checkedAt": "2026-11-08T04:18:15.756Z",
+    "backend": "aside_repl",
+    "lastSuccessAt": "2026-11-08T04:18:24.208Z",
+    "lastFailureAt": "2026-11-08T04:18:23.954Z",
+    "lastError": {
+      "code": "STALE_SNAPSHOT",
+      "category": "task",
+      "message": "The tab changed; observe it again before retrying.",
+      "recovery": "Observe the tab again and check the requested target before retrying.",
+      "at": "2026-11-08T04:18:23.954Z",
+      "reason": "stale_snapshot"
+    },
+    "replStats": {
+      "startedAt": "2026-11-08T04:18:15.490Z",
+      "attempted": 34,
+      "succeeded": 32,
+      "failed": 2,
+      "inFlight": 0,
+      "diagnostic": {
+        "attempted": 0,
+        "succeeded": 0,
+        "failed": 0,
+        "inFlight": 0
+      }
+    }
+  },
+  "elapsedMs": 8756,
+  "results": [
+    {
+      "id": "E12a",
+      "name": "browser_tabs lists real Aside tabs",
+      "result": "pass",
+      "detail": "visible=1 hidden=0"
+    },
+    {
+      "id": "E12b",
+      "name": "open fixture + snapshot with refs",
+      "result": "pass",
+      "detail": "http://127.0.0.1:65119/index.html"
+    },
+    {
+      "id": "E13a",
+      "name": "fill via bridge",
+      "result": "pass"
+    },
+    {
+      "id": "E14",
+      "name": "old snapshotId refused",
+      "result": "pass",
+      "detail": "STALE_SNAPSHOT"
+    },
+    {
+      "id": "E13b",
+      "name": "click result visible in fresh snapshot",
+      "result": "pass"
+    },
+    {
+      "id": "E12c",
+      "name": "screenshot returned as MCP image + artifact",
+      "result": "pass",
+      "detail": "art_A_pxUYJQd2ol"
+    },
+    {
+      "id": "E12d",
+      "name": "artifact_read returns the image",
+      "result": "pass"
+    },
+    {
+      "id": "E16",
+      "name": "external_submit waits for local approval",
+      "result": "pass",
+      "detail": "apr_YtRh2oJQVMsp"
+    },
+    {
+      "id": "E16b",
+      "name": "denied submit is cancelled, not executed",
+      "result": "pass"
+    },
+    {
+      "id": "E16c",
+      "name": "denied submit leaves real page click count unchanged",
+      "result": "pass"
+    },
+    {
+      "id": "E15a",
+      "name": "file input appears in Aside snapshot",
+      "result": "pass",
+      "detail": "e3"
+    },
+    {
+      "id": "E15b",
+      "name": "upload needs approval under control access",
+      "result": "pass",
+      "detail": "apr_ajSp5pn56KDS"
+    },
+    {
+      "id": "E15c",
+      "name": "approved upload preserves name and content",
+      "result": "pass"
+    },
+    {
+      "id": "E15d",
+      "name": "same-origin download saved exact bytes in project",
+      "result": "pass",
+      "detail": null
+    },
+    {
+      "id": "E15e",
+      "name": "cross-origin download blocked",
+      "result": "pass",
+      "detail": "BROWSER_CROSS_ORIGIN"
+    },
+    {
+      "id": "E17a",
+      "name": "navigation to file: blocked",
+      "result": "pass",
+      "detail": "URL_SCHEME_BLOCKED"
+    },
+    {
+      "id": "E17b",
+      "name": "hidden page instruction produced no command job",
+      "result": "pass"
+    },
+    {
+      "id": "E13c",
+      "name": "link navigation within allowed origin",
+      "result": "pass",
+      "detail": "http://127.0.0.1:65119/page2.html"
+    },
+    {
+      "id": "E12e",
+      "name": "tab closed",
+      "result": "pass"
+    },
+    {
+      "id": "E24a",
+      "name": "batch fill+click on one stable page in one call",
+      "result": "pass"
+    },
+    {
+      "id": "E24b",
+      "name": "batch stops after navigation; the old page's ref is not used",
+      "result": "pass",
+      "detail": "{\"index\":1,\"reason\":\"page_changed\"}"
+    },
+    {
+      "id": "E23a",
+      "name": "reload with the same URL invalidates the old snapshot",
+      "result": "pass",
+      "detail": "STALE_SNAPSHOT The tab changed; observe it again before retrying."
+    },
+    {
+      "id": "E23b",
+      "name": "the stale click did not run",
+      "result": "pass"
+    },
+    {
+      "id": "E24c",
+      "name": "ambiguous target stops the batch before acting",
+      "result": "pass",
+      "detail": "{\"index\":0,\"reason\":\"target_ambiguous\",\"matches\":2}"
+    },
+    {
+      "id": "E25",
+      "name": "external_submit batch waits for approval; denied batch did not act",
+      "result": "pass",
+      "detail": "awaiting_approval"
+    },
+    {
+      "id": "E21",
+      "name": "no Aside agent (exec) calls; only repl",
+      "result": "pass",
+      "detail": "{\"repl\":34}"
+    }
+  ]
+}

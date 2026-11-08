@@ -14,6 +14,8 @@ import { appDataDir, dataPath } from "./appdata.js";
 import { ConfigStore, effectiveProject, type Project } from "./config.js";
 import { BridgeError, errorInfo, KeyedMutex, newId, nowIso, sha256, stableStringify } from "./util.js";
 import { BrowserRequests } from "./browserRequests.js";
+import { WorkflowRunner } from "../workflows/runner.js";
+import { commandEnvironment } from "../commands/environment.js";
 
 import { VERSION } from "./version.js";
 export { VERSION } from "./version.js";
@@ -96,6 +98,7 @@ export class Core {
   readonly aside: AsideAdapter;
   readonly startedAt = nowIso();
   readonly browserRequests = new BrowserRequests(this.startedAt);
+  readonly workflows = new WorkflowRunner(this);
   private probing: Promise<void> | null = null;
   private probe: { status: "never" | "running" | "succeeded" | "failed"; startedAt: string | null; completedAt: string | null; error: ReturnType<typeof errorInfo> | null; scope: "allowed_tab_list"; visibleTabs: number | null } =
     { status: "never", startedAt: null, completedAt: null, error: null, scope: "allowed_tab_list", visibleTabs: null };
@@ -228,6 +231,8 @@ export class Core {
       asideAgentCalls: this.aside.callCounts["exec"] ?? 0,
       runningJobs: this.runner.list().filter((j) => j.status === "running").length,
       pendingApprovals: this.approvals.list().filter((a) => a.status === "pending").length,
+      workflows: this.workflows.recent(),
+      runningWorkflows: this.workflows.runningCount(),
       tools: this.toolManifest
         ? {
             serverRegistered: this.toolManifest.registered,
@@ -282,9 +287,7 @@ export class Core {
     const shell = a.shell ?? "none";
     if (shell === "none" && !a.argv?.length) throw new BridgeError("COMMAND_INVALID", "argv is required when shell is 'none'");
     if (shell !== "none" && !a.script?.trim()) throw new BridgeError("COMMAND_INVALID", `script is required when shell is '${shell}'`);
-    const env: Record<string, string> = {};
-    for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("CTA_")) env[k] = v;
-    Object.assign(env, a.env ?? {}, { CONNECT_TO_ASIDE: "1", PYTHONIOENCODING: "utf-8" });
+    const env = commandEnvironment(process.env, a.env);
     const timeoutMs = a.longRunning ? 0 : Math.min(Math.max((a.timeoutSeconds ?? this.config.get().commandDefaultTimeoutMinutes * 60) * 1000, 1000), 4 * 3600_000);
     const exe = (a.argv?.[0] ?? "").split(/[\\/]/).pop() ?? "";
     const manifest = join(cwd.abs, "package.json");
@@ -462,7 +465,7 @@ export class Core {
   }
 
   private browserState() {
-    return { access: this.config.get().browser.access, ...this.aside.state, replStats: { ...this.aside.state.replStats, diagnostic: { ...this.aside.state.replStats.diagnostic } }, probe: { ...this.probe } };
+    return { access: this.config.get().browser.access, ...this.aside.state, installation: this.aside.installation(), replStats: { ...this.aside.state.replStats, diagnostic: { ...this.aside.state.replStats.diagnostic } }, probe: { ...this.probe } };
   }
 
   async browserStatus(probe = false) {
@@ -535,7 +538,7 @@ export class Core {
     checkUrl(snap.url, this.policy());
     const args = a.action === "navigate" ? { ...a, value: checkUrl(a.value ?? "", this.policy()).href } : a;
     this.markBrowserDispatch(operationId, a.targetId);
-    const { value } = await this.aside.json(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }), { schema: actSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } });
+    const { value } = await this.aside.json(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }), { schema: actSchema, generation: snap.generation, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } });
     if ("closed" in value) {
       this.aside.snapshots.delete(a.targetId);
       return { closed: true };
@@ -564,7 +567,7 @@ export class Core {
     const { value } = await this.aside.json(
       "connect-to-aside: batch of " + a.steps.length,
       templates.actBatch({ targetId: a.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, steps: a.steps, settleMs: 200 }),
-      { schema: batchSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } },
+      { schema: batchSchema, generation: snap.generation, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } },
     );
     this.assertLanded(value.url);
     const { executed, stopped, ...page } = value;
@@ -640,7 +643,7 @@ export class Core {
     else if (access !== "full") throw new BridgeError("APPROVAL_REQUIRED", "browser access changed during upload preparation; request a new upload for local approval");
     const name = file.path.split("/").pop() ?? "upload.bin";
     this.markBrowserDispatch(operationId, p.targetId);
-    const { value } = await this.aside.json("connect-to-aside: upload", templates.upload({ targetId: p.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, ref: p.ref, name, mimeType: "application/octet-stream", base64: bytes.toString("base64") }), { schema: snapshotSchema, beforeCall: () => {
+    const { value } = await this.aside.json("connect-to-aside: upload", templates.upload({ targetId: p.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, ref: p.ref, name, mimeType: "application/octet-stream", base64: bytes.toString("base64") }), { schema: snapshotSchema, generation: snap.generation, beforeCall: () => {
       this.requireChangesAllowed();
       const currentAccess = this.requireBrowser("control");
       this.files.assertReadable(this.project(p.projectId), file.path);

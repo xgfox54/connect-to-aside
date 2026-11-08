@@ -1,0 +1,84 @@
+{
+  "at": "2026-11-08T00:22:00.441Z",
+  "build": {
+    "version": "1.2.6",
+    "sourceSha256": "339d72acd538c29fe8e796565e9e157ce1d8ee6521c03e78057193181ea7a06a",
+    "node": "v24.22.1"
+  },
+  "results": [
+    {
+      "name": "profile routes require local authentication",
+      "result": "pass"
+    },
+    {
+      "name": "local CLI profile discovery",
+      "result": "pass",
+      "count": 1
+    },
+    {
+      "name": "unknown profile leaves configuration unchanged",
+      "result": "pass"
+    },
+    {
+      "name": "selected profile connects through the installed local CLI",
+      "result": "pass",
+      "cliVersion": "1.26.1107.24"
+    },
+    {
+      "name": "profile list loads through the management screen",
+      "result": "pass"
+    },
+    {
+      "name": "keyboard profile save updates isolated configuration",
+      "result": "pass"
+    },
+    {
+      "name": "default profile reconnects on the next request",
+      "result": "pass"
+    },
+    {
+      "name": "management screenshot has the requested width",
+      "result": "pass",
+      "requestedWidth": 1280,
+      "screenshotWidth": 1280,
+      "evaluatedWidth": 1440,
+      "theme": "light",
+      "screenshot": "admin-1280-light.png",
+      "layoutEvidence": "layout-1280-light.json"
+    },
+    {
+      "name": "management screenshot has the requested width",
+      "result": "pass",
+      "requestedWidth": 1280,
+      "screenshotWidth": 1280,
+      "evaluatedWidth": 1440,
+      "theme": "dark",
+      "screenshot": "admin-1280-dark.png",
+      "layoutEvidence": "layout-1280-dark.json"
+    },
+    {
+      "name": "management screenshot has the requested width",
+      "result": "pass",
+      "requestedWidth": 375,
+      "screenshotWidth": 375,
+      "evaluatedWidth": 1440,
+      "theme": "light",
+      "screenshot": "admin-375-light.png",
+      "layoutEvidence": "layout-375-light.json"
+    },
+    {
+      "name": "management screenshot has the requested width",
+      "result": "pass",
+      "requestedWidth": 375,
+      "screenshotWidth": 375,
+      "evaluatedWidth": 1440,
+      "theme": "dark",
+      "screenshot": "admin-375-dark.png",
+      "layoutEvidence": "layout-375-dark.json"
+    },
+    {
+      "name": "bridge does not invoke the Aside agent",
+      "result": "pass"
+    }
+  ]
+}

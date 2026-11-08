@@ -1,0 +1,183 @@
+{
+  "at": "2026-11-08T04:18:50.217Z",
+  "build": {
+    "version": "1.3.0",
+    "sourceSha256": "815e8f301747b54cc13087b46837df0443247c5eebb65592d537eddd3b6917ce",
+    "node": "v24.22.1"
+  },
+  "passed": true,
+  "captures": [
+    {
+      "label": "repeat-0",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 1857,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-1",
+      "fullPage": true,
+      "width": 1732,
+      "height": 2000,
+      "bytes": 96168,
+      "elapsedMs": 2808,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-2",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 692,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-3",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 85155,
+      "elapsedMs": 1196,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-4",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 695,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-5",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 85155,
+      "elapsedMs": 1201,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-6",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 701,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-7",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 85155,
+      "elapsedMs": 1237,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-8",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 694,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-9",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 85155,
+      "elapsedMs": 1317,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-10",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 702,
+      "artifactExact": true
+    },
+    {
+      "label": "repeat-11",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 85155,
+      "elapsedMs": 1180,
+      "artifactExact": true
+    },
+    {
+      "label": "before-change",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10989,
+      "elapsedMs": 694,
+      "artifactExact": true
+    },
+    {
+      "label": "after-change",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10548,
+      "elapsedMs": 687,
+      "artifactExact": true
+    },
+    {
+      "label": "scrolled-viewport",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10014,
+      "elapsedMs": 717,
+      "artifactExact": true
+    },
+    {
+      "label": "scrolled-full-page",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 84656,
+      "elapsedMs": 1260,
+      "artifactExact": true
+    },
+    {
+      "label": "viewport-after-full-page",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10014,
+      "elapsedMs": 707,
+      "artifactExact": true
+    },
+    {
+      "label": "top-viewport",
+      "fullPage": false,
+      "width": 1528,
+      "height": 910,
+      "bytes": 10548,
+      "elapsedMs": 785,
+      "artifactExact": true
+    },
+    {
+      "label": "top-full-page",
+      "fullPage": true,
+      "width": 1375,
+      "height": 2000,
+      "bytes": 84656,
+      "elapsedMs": 1281,
+      "artifactExact": true
+    }
+  ],
+  "error": null
+}

@@ -35,11 +35,15 @@ ChatGPT가 Aside 브라우저를 다루게 하려면 아래 설정이 필요합�
 
 브라우저 조회 중에는 Aside Browser 본체도 켜 두어야 합니다. 브라우저가 꺼져 있으면 `BROWSER_NOT_RUNNING`이 표시됩니다. Aside Browser를 실행한 뒤 관리 페이지에서 **브라우저 연결 점검**을 누르세요.
 
-### Aside CLI 업데이트와 브라우저 프로필 (1.2.6)
+### Aside CLI 업데이트와 브라우저 프로필
 
-Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목만 추가된 경우 그대로 연결합니다. 새 필수 항목이 생기거나 `title`·`code` 형식이 바뀌면 `BROWSER_BLOCKED`로 차단합니다. 이때는 Connect to Aside 새 버전을 설치하세요. 호환성을 직접 확인한 경우에만 `connect-to-aside.cmd browser accept-schema`로 승인합니다.
+아래 내용은 2026-11-08 소스 업데이트 기준이며 아직 설치 파일로 배포되지 않았습니다.
 
-기본 브라우저 프로필 대신 다른 프로필을 쓰려면 `aside host profiles`로 프로필 ID를 확인하고 설치 폴더에서 `connect-to-aside.cmd browser set --profile <프로필 ID>`를 실행합니다. `--profile default`로 기본 프로필로 돌아갑니다. 다음 브라우저 요청부터 적용되며 프로필을 바꾸면 이전 프로필에서 연결한 탭 정보는 초기화됩니다.
+Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목만 추가된 경우 그대로 연결합니다. 새 필수 항목이나 문자열 길이·조건 제약 등 지원하지 않는 제한이 생기면 `BROWSER_BLOCKED`로 차단합니다. 호환성을 직접 확인한 경우에만 `connect-to-aside.cmd browser accept-schema`로 승인합니다.
+
+연결 대상은 `--host local`로 이 PC에 고정합니다. 관리 페이지에 연결 중인 CLI 버전과 설치 경로의 버전을 표시합니다. 설치 경로가 바뀌면 진행 중인 요청을 마친 뒤 다음 요청에서 새 CLI로 연결합니다. 연결이 전환되면 페이지를 다시 조회해야 하며 변경 작업을 자동 재실행하지 않습니다.
+
+관리 페이지에서 **프로필 목록 조회**를 누르고 사용할 프로필을 선택한 뒤 **프로필 저장**을 누릅니다. **Aside 기본 프로필**을 저장하면 기본값으로 돌아갑니다. 다음 브라우저 요청부터 적용되며 이전에 읽은 페이지는 다시 조회해야 합니다. 명령줄에서는 `aside host profiles --host local --json`으로 목록을 확인하고 `connect-to-aside.cmd browser set --profile <프로필 ID>`로 지정합니다. `--profile default`로 해제합니다.
 
 ### 이 PC의 웹페이지 접근 허용
 
@@ -57,7 +61,7 @@ Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목
 
 **새 점검 옵션이 ChatGPT에 안 보이면요?** 1.2.2 설치 후 ChatGPT 앱의 도구 목록을 새로고침하고 새 대화에서 사용하세요. 기존 인자 없는 `browser_status`는 그대로 동작합니다.
 
-## ChatGPT에 노출되는 도구 (34개)
+## ChatGPT에 노출되는 도구 (37개)
 
 | 분야 | 도구 |
 |---|---|
@@ -67,7 +71,10 @@ Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목
 | 명령·프로세스 | command_start, command_status, command_wait, command_input, command_cancel, command_list, process_list |
 | 승인·작업 | approval_status, operation_status |
 | 브라우저 | browser_status, browser_tabs, browser_observe, browser_act, browser_act_batch, browser_screenshot, browser_upload, browser_download |
+| 통합 작업 | workflow_run, workflow_status, workflow_cancel |
 | 산출물 | artifact_read |
+
+파일·명령·브라우저 작업을 하나의 요청으로 실행하는 방법은 [통합 작업 실행](docs/WORKFLOWS.md) 참조. 긴 작업은 브리지 내부에서 계속 진행하며 같은 연결로 결과 조회.
 
 도구별 계약은 [docs/API_CONTRACT.md](docs/API_CONTRACT.md), 권한은 [docs/PERMISSIONS_AND_APPROVALS.md](docs/PERMISSIONS_AND_APPROVALS.md), 되돌리기와 한계는 [docs/RECOVERY_AND_LIMITATIONS.md](docs/RECOVERY_AND_LIMITATIONS.md)에 있습니다. 새 버전 설치 뒤 ChatGPT 앱 설정에서 도구 목록을 새로고침하고 새 대화에서 사용하세요.
 

@@ -12,6 +12,7 @@ import type { LocalApprovalOAuth } from "../security/oauth.js";
 import { ADMIN_PAGE } from "./page.js";
 import { ICON_PNG } from "./icon.js";
 import { localAddressPorts } from "./localAddresses.js";
+import { browserProfiles, selectBrowserProfile } from "./browserProfiles.js";
 import { WindowsStartup } from "./startup.js";
 import { VERSION } from "../core/version.js";
 import { autoUpdateSupported, readUpdateState, setAutoUpdate, updateStateProblem } from "../update/autoUpdate.js";
@@ -141,6 +142,8 @@ export class AdminServer {
         operations: this.core.receipts.recent(40).map((r) => ({ operationId: r.operationId, tool: r.tool, projectId: r.projectId, status: r.status, effect: r.effect, error: r.error, createdAt: r.createdAt })),
       })),
     );
+    api.get("/browser/profiles", wrap(() => browserProfiles(this.core)));
+    api.post("/browser/profile", wrap((req) => selectBrowserProfile(this.core, req.body)));
     api.post("/browser/probe", wrap(async (req) => {
       z.object({}).strict().parse(req.body);
       return await this.core.browserStatus(true);

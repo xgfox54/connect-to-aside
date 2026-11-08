@@ -4,7 +4,9 @@
 
 상태를 바꾸는 도구는 `clientRequestId`(8~128자)를 받습니다. 같은 ID·같은 요청은 저장된 결과를 다시 돌려주고(`replayed:true`), 같은 ID·다른 요청은 `IDEMPOTENCY_CONFLICT`입니다. 응답을 놓쳤으면 새 ID로 다시 보내지 말고 `operation_status`를 조회합니다.
 
-## 도구 (34개)
+## 도구 (37개)
+
+통합 작업 도구: `workflow_run`, `workflow_status`, `workflow_cancel`. 입력·결과·실패 처리 규칙은 [통합 작업 계약](WORKFLOWS.md) 참조. 기존 도구 34개와 같은 프로젝트 권한 및 로컬 승인 사용.
 
 R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 클라이언트용 힌트이며 권한 검사는 서버가 따로 합니다.
 
@@ -35,7 +37,7 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 | browser_observe | | | | ✓ | 스냅샷(snapshotId, ref). url을 주면 새 탭을 엶 |
 | browser_act | | ✓ | | ✓ | 한 동작. 최신 snapshotId와 그 ref만 허용 |
 | browser_act_batch | | ✓ | | ✓ | 최대 25단계(click, dblclick, fill, press, select, check, uncheck, hover, wait). 아래 규칙 참조 |
-| browser_screenshot | ✓ | | | ✓ | 이미지(PNG, 아주 긴 전체 페이지는 JPEG)와 artifactId. 캡처 중 대상 탭을 창에 띄웠다가 원래 탭으로 돌림. 크기 변화 시 `BROWSER_UNSTABLE` |
+| browser_screenshot | ✓ | | | ✓ | 이미지(PNG, 아주 긴 전체 페이지는 JPEG)와 artifactId. 대상 탭 표시 후 이전 탭 복원 시도. `restoredPreviousTab`은 성공 true, 실패 false, 복원 대상 없음 null. 크기 변화 시 `BROWSER_UNSTABLE` |
 | browser_upload | | ✓ | | ✓ | 프로젝트 파일을 file input에 넣음. control 권한에서는 로컬 승인 |
 | browser_download | | | ✓ | ✓ | 같은 출처 URL을 새 프로젝트 파일로 저장(쿠키 미사용, 리다이렉트 거부) |
 | artifact_read | ✓ | | | | 저장된 스크린샷(저장 당시 형식 그대로) |
@@ -61,6 +63,10 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 4. 하나라도 전송·게시·결제·삭제·계정 변경이면 `effect:"external_submit"`. 브라우저 권한이 control이면 batch 전체가 로컬 승인 대상입니다.
 
 ## 브라우저 상태와 명시적 점검
+
+2026-11-08 소스 추가 항목: 브라우저 상태의 `installation`에 현재 설치 경로 `path`, 탐색 방식 `via`, 버전 폴더에서 확인한 `version`(확인 불가 시 null), 연결 경로와 다름을 나타내는 `updatePending`, 연결 대상 `host: "local"` 제공. 설치 경로 조회는 파일 시스템만 확인하며 새 MCP 연결을 생성하지 않음. CLI·프로필 연결 교체 후 이전 스냅샷으로 변경 작업 요청 시 `STALE_SNAPSHOT` 반환. 페이지 재조회 필요.
+
+관리 전용 `GET /api/browser/profiles`, `POST /api/browser/profile`은 기존 로컬 관리자 인증 적용. 저장 본문은 `{ "profileId": "프로필 ID" }` 또는 기본값 복귀를 위한 `{ "profileId": null }`만 허용. 원격 MCP 도구에는 추가하지 않음.
 
 `runtime_status`, 인자 없는 `browser_status`, 관리자 페이지 자동 갱신은 캐시만 읽습니다. Aside 연결 생성이나 REPL 호출을 하지 않습니다. `browser_status({probe:true})`와 인증된 로컬 `POST /api/browser/probe`만 고정 탭 목록 템플릿을 실행합니다. 브라우저·연결 사용 권한과 URL 정책을 적용하며 탭을 열거나 조작하지 않습니다. 겹치는 점검은 하나로 합치고 전체 요청을 10초로 제한합니다. 성공은 탭 목록 응답 확인을 뜻하며 사이트 로그인·후속 조작을 보장하지 않습니다.
 

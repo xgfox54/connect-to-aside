@@ -147,8 +147,58 @@ internal static class RedirectionGuard
 
 internal enum LocalTunnelState { Stopped, Starting, Running }
 
+internal sealed class MonitorCheckBox : CheckBox
+{
+    internal MonitorCheckBox()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(BackColor);
+        int edge = Math.Max(16, Font.Height);
+        var box = new Rectangle(0, (Height - edge) / 2, edge, edge);
+        ControlPaint.DrawCheckBox(e.Graphics, box, (Checked ? ButtonState.Checked : ButtonState.Normal) | (Enabled ? ButtonState.Normal : ButtonState.Inactive));
+        var textBounds = new Rectangle(edge + 8, 0, Math.Max(0, Width - edge - 8), Height);
+        TextRenderer.DrawText(e.Graphics, Text, Font, textBounds, ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, textBounds, ForeColor, BackColor);
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        var text = TextRenderer.MeasureText(Text, Font);
+        return new Size(text.Width + Math.Max(16, Font.Height) + 8, Math.Max(32, text.Height + 8));
+    }
+}
+
+internal sealed class MonitorPalette
+{
+    internal readonly Color Background, Surface, Secondary, Ink, Muted, Line, ControlLine, Accent, AccentInk, AccentSurface, Warning, Danger;
+    internal MonitorPalette(bool dark)
+    {
+        Background = ColorTranslator.FromHtml(dark ? "#0a0a0b" : "#f4f6f7");
+        Surface = ColorTranslator.FromHtml(dark ? "#131316" : "#ffffff");
+        Secondary = ColorTranslator.FromHtml(dark ? "#1c1c21" : "#e9eef0");
+        Ink = ColorTranslator.FromHtml(dark ? "#e8e8ea" : "#20252b");
+        Muted = ColorTranslator.FromHtml(dark ? "#a1a1aa" : "#59636e");
+        Line = ColorTranslator.FromHtml(dark ? "#2b2b31" : "#d5dce0");
+        ControlLine = ColorTranslator.FromHtml(dark ? "#71717a" : "#71818b");
+        Accent = ColorTranslator.FromHtml(dark ? "#22d3ee" : "#08758a");
+        AccentInk = ColorTranslator.FromHtml(dark ? "#06282e" : "#ffffff");
+        AccentSurface = ColorTranslator.FromHtml(dark ? "#123036" : "#e0f4f7");
+        Warning = ColorTranslator.FromHtml(dark ? "#fbbf24" : "#895500");
+        Danger = ColorTranslator.FromHtml(dark ? "#fda4af" : "#b4233b");
+    }
+}
+
 internal sealed class ConnectionWindow : Form
 {
+    private MonitorPalette palette = new MonitorPalette(true);
+    private bool darkTheme = true;
+    private bool statusWarning;
+    private readonly bool previewMode;
+    private readonly Button appearance = new Button();
     private readonly Label status = new Label();
     private readonly Label detail = new Label();
     private readonly Button connect = new Button();
@@ -159,9 +209,9 @@ internal sealed class ConnectionWindow : Form
     private readonly ToolStripMenuItem trayStatus = new ToolStripMenuItem();
     private readonly ToolStripMenuItem trayConnect = new ToolStripMenuItem("연결 켜기");
     private readonly ToolStripMenuItem trayDisconnect = new ToolStripMenuItem("연결 끄기");
-    private readonly CheckBox startup = new CheckBox();
+    private readonly CheckBox startup = new MonitorCheckBox();
     private readonly ToolStripMenuItem trayStartup = new ToolStripMenuItem("Windows 시작 시 자동 실행");
-    private readonly CheckBox autoUpdate = new CheckBox();
+    private readonly CheckBox autoUpdate = new MonitorCheckBox();
     private readonly Label autoUpdateHelp = new Label();
     private readonly ToolStripMenuItem trayAutoUpdate = new ToolStripMenuItem("새 버전 자동 업데이트");
     private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
@@ -179,54 +229,31 @@ internal sealed class ConnectionWindow : Form
     private bool closing;
     private bool exiting;
 
-    internal ConnectionWindow(bool startHidden = false)
+    internal ConnectionWindow(bool startHidden = false, bool preview = false)
     {
         this.startHidden = startHidden;
+        previewMode = preview;
         Text = "Connect to Aside";
-        ClientSize = new Size(510, 400);
-        MinimumSize = new Size(510, 440);
-        MaximizeBox = false;
+        ClientSize = new Size(640, 560);
+        MinimumSize = new Size(600, 560);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Malgun Gothic", 10F);
-        BackColor = Color.FromArgb(246, 248, 250);
         AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScroll = true;
         Icon = AppIcon(SystemInformation.IconSize);
+        BuildSurface();
+        ApplyTheme(true);
 
-        var title = new Label { Text = "Connect to Aside", Font = new Font(Font.FontFamily, 16F, FontStyle.Bold), Location = new Point(24, 20), Size = new Size(450, 34) };
-        status.Location = new Point(24, 67);
-        status.Size = new Size(450, 30);
-        status.Font = new Font(Font.FontFamily, 12F, FontStyle.Bold);
-        detail.Location = new Point(24, 103);
-        detail.Size = new Size(460, 54);
-        detail.ForeColor = Color.FromArgb(80, 96, 111);
-
-        connect.Text = "연결 켜기";
-        connect.SetBounds(24, 170, 130, 40);
         connect.Click += delegate { StartTunnel(); };
-        disconnect.Text = "연결 끄기";
-        disconnect.SetBounds(165, 170, 130, 40);
         disconnect.Click += delegate { StopTunnel(); };
-        admin.Text = "관리 페이지 열기";
-        admin.SetBounds(306, 170, 178, 40);
         admin.Click += async delegate { await OpenAdmin(); };
-        startup.Text = "Windows 시작 시 자동 실행";
-        startup.SetBounds(24, 228, 450, 28);
-        startup.Enabled = false;
+        appearance.Click += delegate { ApplyTheme(!darkTheme); };
         startup.CheckedChanged += async delegate { if (!updatingStartup) await SaveStartup(startup.Checked); };
-        var startupHelp = new Label { Text = "Windows에 로그인하면 연결을 켭니다.\n창은 오른쪽 아래 아이콘으로 숨겨집니다.", Location = new Point(24, 265), Size = new Size(460, 44), ForeColor = detail.ForeColor };
-        autoUpdate.Text = "새 버전 자동 업데이트";
-        autoUpdate.SetBounds(24, 312, 450, 28);
-        autoUpdate.Enabled = false;
         autoUpdate.CheckedChanged += async delegate { if (!updatingAutoUpdate) await SaveAutoUpdate(autoUpdate.Checked); };
-        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n작업 중이면 끝난 뒤 설치합니다.";
-        autoUpdateHelp.Location = new Point(24, 349);
-        autoUpdateHelp.Size = new Size(460, 44);
-        autoUpdateHelp.ForeColor = detail.ForeColor;
-        Controls.AddRange(new Control[] { title, status, detail, connect, disconnect, admin, startup, startupHelp, autoUpdate, autoUpdateHelp });
 
         tray.Icon = AppIcon(SystemInformation.SmallIconSize);
         tray.Text = "Connect to Aside";
-        tray.Visible = true;
+        tray.Visible = !preview;
         tray.DoubleClick += delegate { RestoreWindow(); };
         trayStatus.Enabled = false;
         trayConnect.Click += delegate { StartTunnel(); };
@@ -252,11 +279,12 @@ internal sealed class ConnectionWindow : Form
         timer.Tick += async delegate { await RefreshStatus(); };
         updateTimer.Interval = 60000;
         updateTimer.Tick += async delegate { await AutoUpdateTick(); };
-        updateTimer.Start();
-        Shown += delegate { timer.Start(); StartTunnel(); };
+        if (!preview) updateTimer.Start();
+        Shown += delegate { if (!preview) { timer.Start(); StartTunnel(); } };
         Resize += delegate { if (WindowState == FormWindowState.Minimized) HideToTray(); };
         FormClosing += delegate(object sender, FormClosingEventArgs e)
         {
+            if (preview) { tray.Dispose(); return; }
             if (!exiting && e.CloseReason != CloseReason.WindowsShutDown)
             {
                 e.Cancel = true;
@@ -270,6 +298,130 @@ internal sealed class ConnectionWindow : Form
             tray.Dispose();
         };
     }
+
+    private static TableLayoutPanel Stack()
+    {
+        return new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, Dock = DockStyle.Top, Margin = Padding.Empty };
+    }
+
+    private static void AddRow(TableLayoutPanel parent, Control control, int after)
+    {
+        var row = parent.RowCount++;
+        parent.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        control.Dock = DockStyle.Top;
+        control.Margin = new Padding(0, 0, 0, after);
+        parent.Controls.Add(control, 0, row);
+    }
+
+    private TableLayoutPanel Surface()
+    {
+        var panel = Stack();
+        panel.Tag = "surface";
+        panel.Padding = new Padding(20);
+        panel.Paint += delegate(object sender, PaintEventArgs e)
+        {
+            using (var pen = new Pen(palette.Line))
+                e.Graphics.DrawRectangle(pen, 0, 0, panel.ClientSize.Width - 1, panel.ClientSize.Height - 1);
+        };
+        return panel;
+    }
+
+    private Label Caption(string text)
+    {
+        return new Label { Text = text, AutoSize = true, Tag = "muted", Margin = Padding.Empty };
+    }
+
+    private void BuildSurface()
+    {
+        var root = Stack();
+        root.Padding = new Padding(24);
+        var header = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Top, Margin = Padding.Empty };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var brand = Stack();
+        AddRow(brand, new Label { Text = "Connect to Aside", AutoSize = true, Font = new Font(Font.FontFamily, 16F, FontStyle.Bold) }, 4);
+        AddRow(brand, Caption("ChatGPT와 내 PC의 작업 연결"), 0);
+        appearance.Text = "밝은 화면";
+        appearance.Size = new Size(112, 44);
+        appearance.AccessibleName = "화면 테마 전환";
+        appearance.Anchor = AnchorStyles.Right;
+        header.Controls.Add(brand, 0, 0);
+        header.Controls.Add(appearance, 1, 0);
+        AddRow(root, header, 20);
+
+        var connectionPanel = Surface();
+        AddRow(connectionPanel, Caption("연결 상태"), 12);
+        status.AutoSize = true;
+        status.Font = new Font(Font.FontFamily, 13F, FontStyle.Bold);
+        status.AccessibleName = "연결 상태";
+        AddRow(connectionPanel, status, 12);
+        detail.AutoSize = true;
+        detail.Tag = "muted";
+        AddRow(connectionPanel, detail, 20);
+        var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Top, Margin = Padding.Empty };
+        connect.Text = "연결 켜기";
+        disconnect.Text = "연결 끄기";
+        admin.Text = "관리 페이지 열기";
+        foreach (var button in new[] { connect, disconnect, admin })
+        {
+            button.Size = new Size(button == admin ? 172 : 132, 44);
+            button.Margin = new Padding(0, 0, 8, 8);
+            actions.Controls.Add(button);
+        }
+        AddRow(connectionPanel, actions, 0);
+        AddRow(connectionPanel, Caption("파일·명령·브라우저 작업을 이 연결에서 처리합니다.\n통합 작업의 진행 단계와 승인 요청은 관리 페이지에서 확인합니다."), 12);
+        AddRow(root, connectionPanel, 12);
+
+        var settings = Surface();
+        startup.Text = "Windows 시작 시 자동 실행";
+        startup.AutoSize = true;
+        startup.MinimumSize = new Size(0, 32);
+        startup.Enabled = false;
+        AddRow(settings, startup, 8);
+        AddRow(settings, Caption("Windows에 로그인하면 연결을 켭니다.\n창은 오른쪽 아래 아이콘으로 숨겨집니다."), 20);
+        autoUpdate.Text = "새 버전 자동 업데이트";
+        autoUpdate.AutoSize = true;
+        autoUpdate.MinimumSize = new Size(0, 32);
+        autoUpdate.Enabled = false;
+        AddRow(settings, autoUpdate, 8);
+        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n작업 중이면 끝난 뒤 설치합니다.";
+        autoUpdateHelp.AutoSize = true;
+        autoUpdateHelp.Tag = "muted";
+        AddRow(settings, autoUpdateHelp, 0);
+        AddRow(root, settings, 0);
+        Controls.Add(root);
+        connectionPanel.SizeChanged += delegate { detail.MaximumSize = new Size(Math.Max(200, connectionPanel.ClientSize.Width - 40), 0); };
+    }
+
+    private void PaintTheme(Control control, Color background)
+    {
+        control.BackColor = Object.Equals(control.Tag, "surface") ? palette.Surface : background;
+        control.ForeColor = Object.Equals(control.Tag, "muted") ? palette.Muted : palette.Ink;
+        var button = control as Button;
+        if (button != null)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.FlatAppearance.BorderColor = palette.ControlLine;
+            button.FlatAppearance.MouseOverBackColor = button == connect ? palette.Ink : palette.AccentSurface;
+            button.FlatAppearance.MouseDownBackColor = button == connect ? palette.Muted : palette.Secondary;
+            button.BackColor = button == connect ? palette.Accent : palette.Secondary;
+            button.ForeColor = button == connect ? palette.AccentInk : button == disconnect ? palette.Danger : palette.Ink;
+        }
+        foreach (Control child in control.Controls) PaintTheme(child, control.BackColor);
+        control.Invalidate();
+    }
+
+    private void ApplyTheme(bool dark)
+    {
+        darkTheme = dark;
+        palette = new MonitorPalette(dark);
+        PaintTheme(this, palette.Background);
+        status.ForeColor = statusWarning ? palette.Warning : palette.Danger;
+        appearance.Text = dark ? "밝은 화면" : "어두운 화면";
+    }
+
+    protected override bool ShowWithoutActivation { get { return previewMode; } }
 
     protected override void SetVisibleCore(bool value)
     {
@@ -432,22 +584,23 @@ internal sealed class ConnectionWindow : Form
         trayConnect.Enabled = connect.Enabled;
         trayDisconnect.Enabled = disconnect.Enabled;
         var localState = ClassifyLocalState(ready, owned || external);
+        statusWarning = localState != LocalTunnelState.Stopped;
         if (localState == LocalTunnelState.Running)
         {
             status.Text = external ? "로컬 터널 실행 중 (다른 창)" : "로컬 터널 실행 중";
-            status.ForeColor = Color.FromArgb(150, 91, 0);
+            status.ForeColor = palette.Warning;
             detail.Text = "원격 인증·연결은 아직 확인되지 않았습니다.\nChatGPT에서 도구를 호출해 연결을 확인하세요.";
         }
         else if (localState == LocalTunnelState.Starting)
         {
             status.Text = external ? "로컬 상태 확인 중 (다른 창)" : "로컬 상태 확인 중…";
-            status.ForeColor = Color.FromArgb(150, 91, 0);
+            status.ForeColor = palette.Warning;
             detail.Text = "로컬 준비 응답을 받지 못했습니다.\n원격 인증·연결 상태도 확인되지 않았습니다.";
         }
         else
         {
             status.Text = "연결 꺼짐";
-            status.ForeColor = Color.FromArgb(146, 46, 46);
+            status.ForeColor = palette.Danger;
             detail.Text = lastError.Length == 0 ? "'연결 켜기'를 누르면 다시 시작합니다." : lastError;
         }
         if (lastError.Length != 0 && localState != LocalTunnelState.Stopped)

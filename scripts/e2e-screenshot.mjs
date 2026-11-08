@@ -23,6 +23,7 @@ config.update(c => {
 const client = new Client({ name: "screenshot-regression", version: "1" });
 const transport = new StdioClientTransport({ command: process.execPath, args: ["dist/cli.js", "stdio"], env: { ...process.env }, stderr: "pipe" });
 const rows = [];
+const evidenceDir = process.env.CTA_EVIDENCE_DIR ?? "docs/evidence";
 let tab;
 let failure;
 const call = async (name, args) => {
@@ -76,9 +77,9 @@ try {
     writeFileSync(join(data, "top-full-page.png"), topFull);
   }
   assert(topFull.equals(full), "full-page pixels must not depend on the current scroll position");
-  mkdirSync("docs/evidence", { recursive: true });
-  writeFileSync("docs/evidence/screenshot-viewport.png", scrolled);
-  writeFileSync(`docs/evidence/screenshot-full-page.${full[0] === 0xff ? "jpg" : "png"}`, full);
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(join(evidenceDir, "screenshot-viewport.png"), scrolled);
+  writeFileSync(join(evidenceDir, `screenshot-full-page.${full[0] === 0xff ? "jpg" : "png"}`), full);
 } catch (error) {
   failure = error;
   console.error("FAIL", error.message);
@@ -90,8 +91,8 @@ try {
     }
   } catch (error) { failure ??= error; }
   await client.close();
-  mkdirSync("docs/evidence", { recursive: true });
-  writeFileSync("docs/evidence/screenshot-fixed.json", JSON.stringify({ at: new Date().toISOString(), build: buildEvidence(), passed: !failure, captures: rows, error: failure?.message ?? null }, null, 2));
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(join(evidenceDir, "screenshot-fixed.json"), JSON.stringify({ at: new Date().toISOString(), build: buildEvidence(), passed: !failure, captures: rows, error: failure?.message ?? null }, null, 2));
   console.log("DATA", data);
 }
 process.exitCode = failure ? 1 : 0;

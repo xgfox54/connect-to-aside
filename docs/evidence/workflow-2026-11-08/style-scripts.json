@@ -1,0 +1,25 @@
+{
+  "version": "1.1.0",
+  "audience": "technical",
+  "genre": "team",
+  "ruleCount": 37,
+  "activeRuleCount": 30,
+  "checkedFiles": 2,
+  "unresolved": 0,
+  "errorCount": 0,
+  "checks": [
+    {
+      "file": "C:\\Users\\USER\\AppData\\Local\\Temp\\e2e-workflow-style-9f8b2c5ac0714513abd7a03f3ea9e2c8.js",
+      "sha256": "adaa0154c78aac4d245ed3ebc20fa6d64ae8f946eb126ebe8c39b1a27b8c9924",
+      "segments": 77
+    },
+    {
+      "file": "C:\\Users\\USER\\AppData\\Local\\Temp\\qa-workflow-admin-style-e380f3c833ce47c984e730b5f943a5e4.js",
+      "sha256": "768f53711c96ade26c27558ceeb979f31f4d691406296088752e0b854754eb53",
+      "segments": 33
+    }
+  ],
+  "findings": [],
+  "errors": [],
+  "exitCode": 0
+}
