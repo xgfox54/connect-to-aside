@@ -1,6 +1,7 @@
 import { SCREENSHOT_BODY } from "./screenshot.js";
 
 const PRELUDE = 'const out = (v) => console.log("@@CTA@@" + JSON.stringify(v));';
+const URL_GUARD = "const checkUrl = () => { if (A.expectUrl && pg.url() !== A.expectUrl) throw new Error('CTA_STALE: tab URL changed before the read completed'); }; checkUrl();";
 // performance.timeOrigin identifies the current document: it changes on navigation and reload even when the URL does not.
 const EPOCH = "const epochOf = async () => { try { return await pg.evaluate(() => performance.timeOrigin); } catch { return null; } };";
 const ATTACH = "await attachBrowserTab(A.targetId); const pg = page; " + EPOCH + " if (A.expectUrl && pg.url() !== A.expectUrl) throw new Error('CTA_STALE: tab URL changed since the snapshot'); if (A.expectEpoch != null) { const e = await epochOf(); if (e !== null && e !== A.expectEpoch) throw new Error('CTA_STALE: the page was reloaded or replaced since the snapshot'); }";
@@ -21,8 +22,8 @@ export interface BatchStep {
 
 export const templates = {
   tabs: () => wrap({}, "const t = await listBrowserTabs(); out(t.map((x) => ({ targetId: x.targetId, title: x.title, url: x.url, active: x.active })));"),
-  observe: (a: { targetId: string; interactive: boolean; selector?: string | undefined }) =>
-    wrap(a, `${ATTACH} const s = await snapshot(pg, A.selector ? { interactive: A.interactive, selector: A.selector } : { interactive: A.interactive }); out({ targetId: pg.targetId, url: pg.url(), title: await pg.title(), epoch: await epochOf(), tree: s.tree });`),
+  observe: (a: { targetId: string; interactive: boolean; selector?: string | undefined; expectUrl?: string | undefined }) =>
+    wrap(a, `${ATTACH} ${URL_GUARD} const s = await snapshot(pg, A.selector ? { interactive: A.interactive, selector: A.selector } : { interactive: A.interactive }); const title = await pg.title(); const epoch = await epochOf(); checkUrl(); out({ targetId: pg.targetId, url: pg.url(), title, epoch, tree: s.tree });`),
   open: (a: { url: string }) => wrap(a, `const pg = await openTab(A.url); ${EPOCH} ${SNAP}`),
   act: (a: { targetId: string; expectUrl: string; expectEpoch?: number | null | undefined; action: BrowserAction; ref?: string | undefined; selector?: string | undefined; value?: string | undefined }) =>
     wrap(
@@ -48,8 +49,8 @@ export const templates = {
       }
       ${SNAP}`,
     ),
-  screenshot: (a: { targetId: string; fullPage: boolean }) =>
-    wrap(a, `${ATTACH} ${SCREENSHOT_BODY}`),
+  screenshot: (a: { targetId: string; fullPage: boolean; expectUrl?: string | undefined }) =>
+    wrap(a, `${ATTACH} ${URL_GUARD} ${SCREENSHOT_BODY}`),
   /**
    * Several ChatGPT-chosen steps on one stable document. Before each targeted step the ref must match exactly one
    * element; after each step the batch stops if the URL or document changed, so later refs are never used on a new page.
@@ -93,10 +94,11 @@ export const templates = {
     ),
   upload: (a: { targetId: string; expectUrl: string; expectEpoch?: number | null | undefined; ref: string; name: string; mimeType: string; base64: string }) =>
     wrap(a, `${ATTACH} await pg.locator(A.ref).setInputFiles([{ name: A.name, mimeType: A.mimeType, buffer: Buffer.from(A.base64, "base64") }]); ${SNAP}`),
-  download: (a: { targetId: string; url: string; maxBytes: number }) =>
+  download: (a: { targetId: string; url: string; maxBytes: number; expectUrl?: string | undefined }) =>
     wrap(
       a,
       `${ATTACH}
+      ${URL_GUARD}
       const u = new URL(A.url, pg.url());
       if (u.origin !== new URL(pg.url()).origin) throw new Error("CTA_CROSS_ORIGIN: only same-origin downloads are allowed");
       const r = await fetch(u.href, { redirect: "manual" });
@@ -117,6 +119,7 @@ export const templates = {
           }
         }
         const b = Buffer.concat(chunks, size);
+        checkUrl();
         out({ url: u.href, contentType: r.headers.get("content-type"), size, base64: b.toString("base64") });
       } finally {
         await reader?.cancel();

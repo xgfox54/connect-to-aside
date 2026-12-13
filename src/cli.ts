@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { AdminServer, adminToken } from "./admin/server.js";
 import { AsideAdapter } from "./adapters/aside/adapter.js";
 import { appDataDir, dataPath } from "./core/appdata.js";
-import { ConfigStore, PRESETS, type BrowserAccess, type CommandAccess, type FileAccess } from "./core/config.js";
+import { ConfigStore, PRESETS } from "./core/config.js";
 import { Core, VERSION } from "./core/core.js";
 import { migrateLegacyData } from "./core/migrate.js";
 import { readJson, writeJsonAtomic } from "./core/store.js";
@@ -15,6 +15,7 @@ import { HttpBridge } from "./transports/http.js";
 import { publishUpstream, relaySettings, waitForRelay } from "./transports/relay.js";
 import { findCloudflared, QuickTunnel } from "./transports/tunnel.js";
 import { readUpdateState, runUpdate, setAutoUpdate } from "./update/autoUpdate.js";
+import { acquireCoreLease } from "./core/processLease.js";
 
 const argv = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -22,6 +23,13 @@ const flag = (name: string): string | undefined => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 const has = (name: string): boolean => argv.includes(name);
+function permissionFlag<T extends string>(name: string, values: readonly T[]): T | undefined {
+  if (!has(name)) return undefined;
+  const value = flag(name);
+  const accepted = values.find((candidate) => candidate === value);
+  if (accepted === undefined) throw new Error(`INVALID_ARGUMENT: ${name} must be one of ${values.join(", ")}`);
+  return accepted;
+}
 const log = (msg: string): void => {
   process.stderr.write(msg + "\n");
 };
@@ -44,43 +52,31 @@ function alive(pid: number): boolean {
   }
 }
 
-function acquireLock(mode: string): void {
-  const file = dataPath("core.lock");
-  const cur = readJson<{ pid: number } | null>(file, null);
-  if (cur && cur.pid !== process.pid && alive(cur.pid)) {
-    log(`Connect to Aside가 이미 실행 중입니다 (pid ${cur.pid}). 관리창: connect-to-aside admin`);
-    process.exit(2);
-  }
-  writeJsonAtomic(file, { pid: process.pid, mode, startedAt: new Date().toISOString() });
-  rmSync(dataPath("runtime.json"), { force: true });
-  process.on("exit", () => {
-    const now = readJson<{ pid: number } | null>(file, null);
-    if (now?.pid === process.pid) {
-      rmSync(file, { force: true });
-      rmSync(dataPath("runtime.json"), { force: true });
-    }
-  });
-}
-
 function openBrowser(url: string): void {
   spawn("cmd.exe", ["/d", "/c", "start", '""', url], { windowsHide: true, detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
 }
 
-async function startCore(mode: string): Promise<{ core: Core; oauth: LocalApprovalOAuth; admin: AdminServer }> {
-  acquireLock(mode);
+async function startCore(mode: string): Promise<{ core: Core; oauth: LocalApprovalOAuth; admin: AdminServer; shutdown: () => Promise<void> }> {
+  await acquireCoreLease(mode);
   const core = new Core();
   const oauth = new LocalApprovalOAuth(dataPath("oauth.json"));
   const admin = new AdminServer(core, oauth, core.config.get().http.adminPort);
   await admin.start();
-  const shutdown = async () => {
-    await core.runner.cancelAll();
-    await core.aside.close();
-    await admin.stop();
-    process.exit(0);
-  };
+  let stopping: Promise<void> | null = null;
+  const shutdown = (): Promise<void> => stopping ??= (async () => {
+    // A stuck cleanup step must not keep the data-directory lease forever.
+    setTimeout(() => process.exit(0), 10_000).unref();
+    try {
+      await core.runner.cancelAll();
+      await core.aside.close();
+      await admin.stop();
+    } finally {
+      process.exit(0);
+    }
+  })();
   process.on("SIGINT", () => void shutdown());
   process.on("SIGTERM", () => void shutdown());
-  return { core, oauth, admin };
+  return { core, oauth, admin, shutdown };
 }
 
 async function serve(): Promise<void> {
@@ -156,11 +152,14 @@ async function serve(): Promise<void> {
 }
 
 async function stdio(): Promise<void> {
-  const { core, admin } = await startCore("stdio");
+  const { core, admin, shutdown } = await startCore("stdio");
   core.connection = { mode: "stdio", publicUrl: null, tunnel: "Secure MCP Tunnel (tunnel-client)" };
   writeJsonAtomic(dataPath("runtime.json"), { pid: process.pid, mode: "stdio", mcpUrl: "secure-mcp-tunnel", port: 0, adminPort: admin.port, startedAt: new Date().toISOString() } satisfies Runtime);
   const server = buildMcpServer(core);
   await server.connect(new StdioServerTransport());
+  // tunnel-client owns this pipe. When it exits, stop so the next tunnel can take the lease.
+  process.stdin.once("end", () => void shutdown());
+  process.stdin.once("close", () => void shutdown());
   log("Connect to Aside stdio 모드 실행 중");
 }
 
@@ -186,7 +185,8 @@ function projectCmd(sub: string | undefined): void {
   if (sub === "add") {
     const root = argv[2];
     if (!root) throw new Error("사용법: connect-to-aside project add <폴더> [--name 이름] [--preset full-access]");
-    const p = cfg.addProject(root, flag("--name"), flag("--preset") ?? "full-access");
+    const preset = permissionFlag("--preset", Object.keys(PRESETS));
+    const p = cfg.addProject(root, flag("--name"), preset ?? "full-access");
     console.log(JSON.stringify(p, null, 2));
   } else if (sub === "remove") {
     const id = argv[2] ?? "";
@@ -197,17 +197,20 @@ function projectCmd(sub: string | undefined): void {
     console.log(`removed ${id} (폴더와 파일은 그대로입니다)`);
   } else if (sub === "set") {
     const id = argv[2] ?? "";
+    const preset = permissionFlag("--preset", Object.keys(PRESETS));
+    const files = permissionFlag("--files", ["off", "read", "write"] as const);
+    const commands = permissionFlag("--commands", ["off", "approve", "full"] as const);
+    const sens = permissionFlag("--sensitive", ["allow", "block"] as const);
     cfg.project(id);
     cfg.update((c) => {
       const p = c.projects.find((x) => x.id === id);
       if (!p) return;
-      const preset = flag("--preset");
       if (preset && PRESETS[preset]) p.permissions = { ...PRESETS[preset] };
-      const files = flag("--files");
-      if (files) p.permissions.files = files as FileAccess;
-      const commands = flag("--commands");
-      if (commands) p.permissions.commands = commands as CommandAccess;
-      const sens = flag("--sensitive");
+      if (files) p.permissions.files = files;
+      if (commands) {
+        p.permissions.commands = commands;
+        p.permissions.commandsFullUntil = null;
+      }
       if (sens) p.permissions.allowSensitiveFiles = sens === "allow";
     });
     console.log(JSON.stringify(cfg.project(id), null, 2));
@@ -231,9 +234,9 @@ async function browserCmd(sub: string | undefined): Promise<void> {
     return;
   }
   if (sub === "set") {
+    const access = permissionFlag("--access", ["off", "observe", "control", "full"] as const);
     cfg.update((c) => {
-      const access = flag("--access");
-      if (access) c.browser.access = access as BrowserAccess;
+      if (access) c.browser.access = access;
       const origins = flag("--origins");
       if (origins) c.browser.allowedOrigins = origins.split(",").map((s) => s.trim()).filter(Boolean);
       const ports = flag("--loopback-ports");
@@ -306,7 +309,7 @@ const USAGE = `Connect to Aside ${VERSION}
   relay [set <https://고정주소> | off]      재시작해도 바뀌지 않는 ChatGPT 주소 (Cloudflare Worker 중계)
   approvals list | approve <id> | deny <id>
   oauth list | approve <id> | deny <id>
-  update status | on | off | check | install   자동 업데이트 설정과 GitLab 최신 버전 확인·설치
+  update status | on | off | check | install   자동 업데이트 설정과 GitLab·GitHub 최신 버전 확인·설치
   status | doctor`;
 
 async function main(): Promise<void> {

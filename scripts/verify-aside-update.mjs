@@ -17,7 +17,7 @@ try {
   for (const [script, page] of [["e2e-aside.mjs", "index.html"], ["e2e-screenshot.mjs", "screenshot.html"]]) {
     const code = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [join("scripts", script), address + page], {
-        windowsHide: true, stdio: "inherit", env: { ...process.env, CTA_EVIDENCE_DIR: "docs/evidence/aside-update-2026-11-08" },
+        windowsHide: true, stdio: "inherit", env: { ...process.env, CTA_EVIDENCE_DIR: process.env.CTA_EVIDENCE_DIR ?? "docs/evidence/aside-update-2026-11-08" },
       });
       child.on("error", () => reject(new Error("Verification process failed to start")));
       child.on("exit", (code) => resolve(code));

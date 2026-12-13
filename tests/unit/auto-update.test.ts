@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bridgeBusy, readUpdateState, runUpdate, setAutoUpdate, updateStateProblem } from '../../src/update/autoUpdate.js';
 import { sandbox } from '../helpers.js';
+import { acquireProcessLease } from '../../src/core/processLease.js';
+import { BridgeError } from '../../src/core/util.js';
 
 const installerBytes = Buffer.from('fake installer for 9.9.9');
 const releaseKey = generateKeyPairSync('ed25519');
@@ -14,6 +16,7 @@ const publicKeys = [releaseKey.publicKey.export({ format: 'der', type: 'spki' })
 let server: Server;
 let base: string;
 let release: { tag_name: string; assets: { links: { name: string; url: string }[] } };
+let githubRelease: { tag_name: string; assets: { name: string; browser_download_url: string }[] };
 let sums: string;
 let signature: string;
 let downloads: string[];
@@ -26,6 +29,11 @@ beforeEach(async () => {
   server = createServer((req, res) => {
     const url = decodeURIComponent(req.url ?? '');
     if (url === '/releases/permalink/latest') return res.end(JSON.stringify(release));
+    if (url === '/repos/o/r/releases/latest') return res.end(JSON.stringify(githubRelease));
+    if (url.startsWith('/maintenance/')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.end('<!doctype html><title>공공 GitLab 점검 안내</title>');
+    }
     downloads.push(url);
     if (url.endsWith('/SHA256SUMS.txt')) return res.end(sums);
     if (url.endsWith('/SHA256SUMS.txt.sig')) return res.end(signature);
@@ -41,6 +49,8 @@ beforeEach(async () => {
     { name: 'SHA256SUMS.txt', url: folder + 'SHA256SUMS.txt' },
     { name: 'SHA256SUMS.txt.sig', url: folder + 'SHA256SUMS.txt.sig' },
   ] } };
+  const githubFolder = `${base}/o/r/releases/download/v9.9.9/`;
+  githubRelease = { tag_name: 'v9.9.9', assets: ['connect-to-aside-setup-9.9.9.exe', 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'].map((name) => ({ name, browser_download_url: githubFolder + name })) };
   sums = createHash('sha256').update(installerBytes).digest('hex') + '  connect-to-aside-setup-9.9.9.exe\n';
   signature = signSums();
 });
@@ -53,6 +63,47 @@ const update = (extra: Partial<Parameters<typeof runUpdate>[0]> = {}) => {
 };
 
 describe('automatic update', () => {
+  it('holds the update reservation through installer execution and releases it on launch failure', async () => {
+    let reservedDuringLaunch = false;
+    const { run } = update({ launch: async () => {
+      try { const release = await acquireProcessLease('update'); await release(); }
+      catch (error) {
+        if (!(error instanceof BridgeError)) throw error;
+        reservedDuringLaunch = error.code === 'PROCESS_LEASE_BUSY';
+      }
+      throw new Error('Fixture installer launch failed');
+    } });
+    expect((await run).result).toBe('failed');
+    expect(reservedDuringLaunch).toBe(true);
+    const release = await acquireProcessLease('update'); await release();
+  });
+  it('waits if work starts during verified download', async () => {
+    let checks = 0;
+    const { run, launched } = update({ isBusy: async () => ++checks > 1 });
+    expect((await run).result).toBe('waiting');
+    expect(checks).toBe(2);
+    expect(downloads).toHaveLength(3);
+    expect(launched).toEqual([]);
+  });
+
+  it('does not launch when the final busy check fails', async () => {
+    let checks = 0;
+    const { run, launched } = update({ isBusy: async () => {
+      if (++checks > 1) throw new Error('fake busy check failure');
+      return false;
+    } });
+    expect((await run).result).toBe('failed');
+    expect(launched).toEqual([]);
+  });
+
+  it('keeps dry run verified without launching or rechecking busy', async () => {
+    let checks = 0;
+    const { run, launched } = update({ dryRun: true, isBusy: async () => ++checks > 1 });
+    expect((await run).result).toBe('verified');
+    expect(checks).toBe(1);
+    expect(launched).toEqual([]);
+  });
+
   it('downloads a newer verified installer and starts it', async () => {
     // Given a newer release whose installer matches its checksum list.
     setAutoUpdate(true);
@@ -223,3 +274,43 @@ describe('busy check before installing', () => {
     await close(srv);
   });
 });
+
+describe('release sources', () => {
+  const run = (apiBases: string[], extra: Partial<Parameters<typeof runUpdate>[0]> = {}) => {
+    const launched: string[] = [];
+    const outcome = runUpdate({ mode: 'install', apiBases, currentVersion: '1.2.0', downloadDir: dir, publicKeys, isBusy: async () => false, launch: (p) => launched.push(p), ...extra });
+    return { outcome, launched };
+  };
+
+  it('installs from GitHub when GitLab returns its maintenance page', async () => {
+    const { outcome, launched } = run([`${base}/maintenance/api/v4/projects/1`, `${base}/repos/o/r`]);
+    expect(await outcome).toMatchObject({ result: 'installing', latestVersion: '9.9.9' });
+    expect(downloads).toContain('/o/r/releases/download/v9.9.9/connect-to-aside-setup-9.9.9.exe');
+    expect(readFileSync(launched[0] ?? '')).toEqual(installerBytes);
+  });
+
+  it('reports maintenance instead of a JSON parse error when every source is down', async () => {
+    const { outcome, launched } = run([`${base}/maintenance/a`, `${base}/maintenance/b`]);
+    const result = await outcome;
+    expect(result.result).toBe('failed');
+    expect(result.detail).toContain('web page instead of release data');
+    expect(result.detail).not.toContain('Unexpected token');
+    expect(launched).toEqual([]);
+  });
+
+  it('refuses GitHub assets from another repository', async () => {
+    githubRelease.assets = githubRelease.assets.map((asset) => ({ ...asset, browser_download_url: asset.browser_download_url.replace('/o/r/', '/evil/r/') }));
+    const { outcome, launched } = run([`${base}/repos/o/r`]);
+    const result = await outcome;
+    expect(result.result).toBe('failed');
+    expect(result.detail).toContain('refusing download');
+    expect(launched).toEqual([]);
+  });
+
+  it('uses the source with the higher version when both answer', async () => {
+    release.tag_name = 'v1.2.5';
+    const { outcome } = run([base, `${base}/repos/o/r`], { mode: 'check' });
+    expect(await outcome).toMatchObject({ result: 'available', latestVersion: '9.9.9' });
+  });
+});
+

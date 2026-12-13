@@ -1,8 +1,8 @@
-# API 계약 — 1.2.3
+# API 계약 1.3.0 소스
 
 모든 도구 결과는 `structuredContent`에 공통 봉투를 담습니다: `schemaVersion`, `requestId`, `clientRequestId`, `operationId`, `status`(awaiting_approval·running·succeeded·failed·cancelled·unknown), `operationSucceeded`, `effectStatus`(none·applied·partial·unknown), `error{code,message,details?}`, 실행 모드 필드, 도구별 데이터.
 
-상태를 바꾸는 도구는 `clientRequestId`(8~128자)를 받습니다. 같은 ID·같은 요청은 저장된 결과를 다시 돌려주고(`replayed:true`), 같은 ID·다른 요청은 `IDEMPOTENCY_CONFLICT`입니다. 응답을 놓쳤으면 새 ID로 다시 보내지 말고 `operation_status`를 조회합니다.
+파일 변경, 명령 시작·입력, 브라우저 조작·업로드·다운로드는 `clientRequestId`(8~128자)를 받습니다. 같은 ID·같은 요청은 저장된 결과를 다시 돌려주고(`replayed:true`), 같은 ID·다른 요청은 `IDEMPOTENCY_CONFLICT`입니다. 응답을 놓쳤으면 새 ID로 다시 보내지 말고 `operation_status`를 조회합니다. 새 탭을 여는 `browser_observe`와 취소 도구에는 이 중복 실행 방지 계약이 적용되지 않습니다. 통합 작업의 ID와 조회 규칙은 WORKFLOWS.md 참조.
 
 ## 도구 (37개)
 
@@ -47,11 +47,13 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 - 경로는 프로젝트 루트 기준 상대경로입니다. `..`, 절대·드라이브 상대(`C:x`)·UNC·장치 경로, `:`(ADS), 예약 장치 이름, 끝 공백·마침표, 앞뒤 공백, 링크·junction 경유를 거부합니다.
 - 텍스트 도구는 UTF-8(BOM 포함)만 읽고 고칩니다. UTF-16·CP949는 `UNSUPPORTED_ENCODING`으로 거부하고 추측 변환하지 않습니다. 바이너리는 `file_read_bytes`/`file_write_bytes`를 씁니다.
 - 덮어쓰기는 같은 폴더 임시 파일 → fsync → 원본 해시 재확인 → rename → 재조회 검증 순서입니다. 다른 프로그램이 파일을 잡고 있으면 `FILE_LOCKED`이고 아무것도 쓰지 않습니다.
-- 모든 파일 변경 operation은 되돌리기 기록을 남깁니다. `file_restore`는 현재 상태가 그 operation 직후와 같을 때만 되돌립니다.
+- 복구 정보가 있는 파일 변경은 `file_restore`로 복구합니다. 현재 상태가 해당 operation 직후와 같고 현재 쓰기 권한이 있어야 합니다. 영구 삭제와 `browser_download`에는 복구 정보가 없습니다.
+- `file_read`의 content는 최대 200,000 UTF-16 코드 단위입니다. 첫 줄만으로 한도를 넘으면 그 줄의 일부만 반환하고 `truncated:true`를 표시합니다. 이 경우 줄 번호만으로 나머지 부분을 이어 읽을 수 없으므로 `file_read_bytes`를 사용합니다.
+- 파일 변경은 같은 프로젝트 루트의 잠금을 얻은 뒤 현재 연결·중지 상태와 프로젝트 권한을 다시 확인합니다. 대기 중 루트가 바뀌면 `PROJECT_CHANGED`로 거부합니다. 이미 진행 중인 파일 시스템 호출을 중간에 취소하는 기능은 아닙니다.
 
 ## 명령 계약
 
-- 출력 커서는 UTF-8을 디코딩한 텍스트의 UTF-16 코드 단위입니다. 멀티바이트 문자를 쪼개지 않습니다. 스트림당 최근 4MB를 보관하고, 그 앞을 요청하면 `outputDroppedBeforeCursor:true`입니다.
+- 출력 커서는 UTF-8을 디코딩한 텍스트의 UTF-16 코드 단위입니다. 서로게이트 쌍을 나누지 않으며, 쌍의 중간 커서는 해당 문자 시작으로 조정합니다. 내부 maxChars 하한은 2이고 MCP 입력 하한은 100입니다. 스트림당 최근 4,194,304 코드 단위 안에서 완전한 문자를 보관하며, 그 앞을 요청하면 `outputDroppedBeforeCursor:true`입니다.
 - `longRunning:true` 작업은 기한이 없습니다. `command_cancel`, 관리창의 "실행 중 명령 취소", 브리지 종료 때 함께 종료됩니다.
 - 작업은 메모리에만 있습니다. 브리지가 재시작되면 `operation_status`가 `unknown`을 돌려주며, 자동으로 다시 실행하지 않습니다.
 

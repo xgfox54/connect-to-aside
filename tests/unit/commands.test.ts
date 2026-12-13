@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { sandbox } from "../helpers.js";
 import { Core } from "../../src/core/core.js";
+import { jobView } from "../../src/commands/runner.js";
 import type { Project } from "../../src/core/config.js";
 import { checkUrl } from "../../src/adapters/aside/urlPolicy.js";
 
@@ -27,6 +28,39 @@ async function until(fn: () => boolean, ms = 15000) {
 }
 
 describe("commands", () => {
+  it.each([
+    { cursor: 0, maxChars: 2, text: "a", next: 1 },
+    { cursor: 1, maxChars: 1, text: "😀", next: 3 },
+    { cursor: 2, maxChars: 2, text: "😀", next: 3 },
+    { cursor: 0, maxChars: 3, text: "a😀", next: 3 },
+  ])("preserves Unicode output at cursor $cursor with maxChars $maxChars", async ({ cursor, maxChars, text, next }) => {
+    const started = await core.commandStart({ projectId: full.id, argv: ["node", "-e", "process.stdout.write('a😀b');process.stderr.write('a😀b')"], clientRequestId: `cmd-unicode-${cursor}-${maxChars}` });
+    const jobId = started.structured.jobId;
+    if (typeof jobId !== "string") throw new Error("fixture did not start");
+    const job = core.runner.get(jobId);
+    await job.done;
+    expect(job.status).toBe("succeeded");
+    const first = jobView(job, { stdoutCursor: cursor, stderrCursor: cursor, maxChars });
+    expect(first).toMatchObject({ stdout: text, stderr: text, stdoutNextCursor: next, stderrNextCursor: next, stdoutMore: true, stderrMore: true, outputDroppedBeforeCursor: false });
+    const rest = jobView(job, { stdoutCursor: first.stdoutNextCursor, stderrCursor: first.stderrNextCursor, maxChars: 100 });
+    expect(rest).toMatchObject({ stdout: next === 1 ? "😀b" : "b", stderr: next === 1 ? "😀b" : "b", stdoutNextCursor: 4, stderrNextCursor: 4, stdoutMore: false, stderrMore: false });
+  });
+
+  it("drops a whole surrogate pair when the retained output limit cuts through it", async () => {
+    const max = 4 * 1024 * 1024;
+    const started = await core.commandStart({ projectId: full.id, argv: ["node", "-e", "process.stdout.write('😀'+'a'.repeat(4*1024*1024-1))"], clientRequestId: "cmd-unicode-retained" });
+    const jobId = started.structured.jobId;
+    if (typeof jobId !== "string") throw new Error("fixture did not start");
+    const job = core.runner.get(jobId);
+    await job.done;
+    expect(job.status).toBe("succeeded");
+    const first = jobView(job, { stdoutCursor: 0, maxChars: 2 });
+    expect(first).toMatchObject({ stdout: "aa", stdoutNextCursor: 4, stdoutMore: true, outputDroppedBeforeCursor: true });
+    const tail = jobView(job, { stdoutCursor: max - 1, maxChars: 2 });
+    expect(tail).toMatchObject({ stdout: "aa", stdoutNextCursor: max + 1, stdoutMore: false, outputDroppedBeforeCursor: false });
+    expect(job.stdout.total).toBe(max + 1);
+  });
+
   it("runs a program in full-access mode and reports exit code and output", async () => {
     const s = await core.commandStart({ projectId: full.id, argv: ["node", "-e", "console.log('한글 출력'); process.exit(3)"], clientRequestId: "cmd-00001" });
     expect(s.structured.status).toBe("running");

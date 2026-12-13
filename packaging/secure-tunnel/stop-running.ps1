@@ -1,28 +1,36 @@
-# Used by the installer before files are replaced. Stops only Connect to Aside processes:
-# ConnectToAside.exe / node.exe from the install folder and tunnel-client.exe from the user's bridge data folder.
-# -CheckOnly exits 10 when any of them is running (0 otherwise); without it the processes are stopped.
-param([Parameter(Mandatory = $true)][string]$AppDir, [switch]$CheckOnly)
-$ErrorActionPreference = 'SilentlyContinue'
-$roots = @()
-if (Test-Path -LiteralPath (Join-Path $AppDir 'app\dist\cli.js')) { $roots += [IO.Path]::GetFullPath($AppDir).TrimEnd('\') + '\' }
-$roots += (Join-Path $env:USERPROFILE '.connect-to-aside\bin') + '\'
-$names = @('ConnectToAside.exe', 'node.exe', 'tunnel-client.exe')
-function Find-Ours {
-  Get-CimInstance Win32_Process | Where-Object {
-    $path = $_.ExecutablePath
-    $path -and ($names -contains $_.Name) -and ($roots | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })
-  }
+param([Parameter(Mandatory = $true)][string]$AppDir, [switch]$CheckOnly, [switch]$PreserveApp)
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath($AppDir).TrimEnd('\')
+$data = if ($env:CTA_DATA_DIR) { $env:CTA_DATA_DIR } else { Join-Path $env:USERPROFILE '.connect-to-aside' }
+$data = [IO.Path]::GetFullPath($data).TrimEnd('\')
+$cli = [regex]::Escape((Join-Path $root 'app\dist\cli.js').Replace('\','/'))
+$script = [regex]::Escape((Join-Path $root 'secure-tunnel\run-secure-tunnel.ps1').Replace('\','/'))
+$profile = [regex]::Escape((Join-Path $data 'tunnel-profile.yaml').Replace('\','/'))
+$all = @(Get-CimInstance Win32_Process)
+$core = @($all | Where-Object {
+    $_.ExecutablePath -eq (Join-Path $root 'runtime\node.exe') -and
+    $_.CommandLine -and $_.CommandLine.Replace('\','/') -match ('(?:"' + $cli + '"|' + $cli + ')\s+(?:stdio|serve)(?:\s|$)')
+})
+$coreIds = @($core | ForEach-Object ProcessId)
+$found = @($all | Where-Object {
+    $command = if ($_.CommandLine) { $_.CommandLine.Replace('\','/') } else { '' }
+    (!$PreserveApp -and $_.ExecutablePath -eq (Join-Path $root 'ConnectToAside.exe')) -or
+    ($_.ExecutablePath -eq (Join-Path $data 'bin\tunnel-client.exe') -and $command -match ('--profile-file\s+"?' + $profile + '"?(?:\s|$)')) -or
+    ($_.ProcessId -in $coreIds) -or
+    ($_.Name -eq 'aside.exe' -and $_.ParentProcessId -in $coreIds -and $command -match '\bmcp\b') -or
+    ($_.Name -eq 'powershell.exe' -and $command -match ('-File\s+"?' + $script + '"?(?:\s|$)'))
+})
+if ($CheckOnly) { if ($found.Count) { exit 10 }; exit 0 }
+foreach ($name in 'ConnectToAside.exe','tunnel-client.exe','node.exe','aside.exe','powershell.exe') {
+    foreach ($candidate in @($found | Where-Object Name -eq $name)) {
+        $current = Get-CimInstance Win32_Process -Filter "ProcessId=$($candidate.ProcessId)"
+        if (!$current -or $current.CreationDate -ne $candidate.CreationDate -or $current.ExecutablePath -ne $candidate.ExecutablePath) { continue }
+        try {
+            $process = Get-Process -Id $candidate.ProcessId -ErrorAction Stop
+            $process.Kill()
+            if (!$process.WaitForExit(5000)) { throw 'Owned process did not stop.' }
+        } catch [Microsoft.PowerShell.Commands.ProcessCommandException] { continue }
+        catch [InvalidOperationException] { continue }
+    }
 }
-$found = @(Find-Ours)
-if ($found.Count -eq 0) { exit 0 }
-if ($CheckOnly) { exit 10 }
-# tray first so it does not restart the tunnel, then tunnel-client, then the bridge
-foreach ($name in $names[0], $names[2], $names[1]) {
-  $found | Where-Object { $_.Name -eq $name } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-  Start-Sleep -Milliseconds 500
-}
-for ($i = 0; $i -lt 40; $i++) {
-  if (@(Find-Ours).Count -eq 0) { exit 0 }
-  Start-Sleep -Milliseconds 250
-}
-exit 1
+Write-Output 'Connect to Aside bridge processes stopped.'

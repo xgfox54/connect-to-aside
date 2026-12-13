@@ -1,3 +1,70 @@
+# 2026-11-16 후속 수정 및 설치본 교체 검증
+
+연결 종료 시 사용자 명령 보존, Core 단일 실행, 업데이트 예약을 적용한 버전 1.3.0 로컬 설치본. 상세 동작과 한계는 [후속 수정 보고서](LIFECYCLE_2026-11-16.md) 참조. GitLab 배포 보류.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| 전체 시험·빌드 | pass | TypeScript 빌드, 23개 파일 380/380 통과. `.omo/evidence/lifecycle-20261116/final-tests.txt` |
+| 보호 기능 회귀 시험 | pass | 잠금·접수 차단을 의도적으로 해제하면 관련 시험 3개 실패. 원본 해시로 복구 후 전체 통과 |
+| Windows 프로세스 종료 | pass | 실제 명령 실행 후 연결 종료·설치 종료 두 경우 사용자 프로그램의 실행 유지. `lifecycle-20261116/lifecycle-stop-after.txt` |
+| Windows 앱 검증 | pass | C# 컴파일, 트레이 상태, 출력 처리, 프로필 검사 통과. `lifecycle-20261116/windows-tests.txt` |
+| 설치 파일 교체 | pass | 앱·브리지·의존성·스크립트·문서 3,750개 해시 일치. `lifecycle-installed-20261116/installation.json` |
+| 설정·인증 보존 | pass | 설정·인증 관련 파일 7개 해시 유지. 인증 원문 출력과 평문 인증 백업 없이 확인 |
+| 설치본 MCP | pass | 설치된 Node와 cli.js에서 11/11. 한글 입력, 명령 결과, 파일 복구 포함. `lifecycle-installed-20261116/stdio.txt` |
+| 설치본 통합 작업 | pass | 설치된 Core에서 7/7. 한 번의 요청으로 파일·명령·실제 Aside 관찰·캡처 5단계 완료. `lifecycle-installed-20261116/workflow.txt` |
+| 실제 앱 버튼 | pass | 연결 끄기 후 Core 0개·터널 0개·앱 1개, 화면의 연결 꺼짐 확인. 연결 켜기 후 로컬 터널 실행 중 표시 확인 |
+| 실제 원격 연결 | pass | 재연결한 DESKTOP runtime_status 성공, browser_status probe 성공 및 ready. 실행 중 작업·승인 대기 0개, 업데이트 예약 해제 상태 |
+| GitLab 설치·배포 | not-run | 원격 설치 파일 실행·게시 미실행. 업데이트 예약은 로컬 설치 대역 시험과 실패 주입으로 확인 |
+
+코드 백업: `C:\Users\USER\AppData\Local\ConnectToAsideCodeBackups\lifecycle-574e90feda5e44d48ed39fd5d69a3f49`. 현재 설치 위치는 `C:\Users\USER\AppData\Local\Programs\connect to aside`. 사용자 프로젝트와 인증 설정 보존. 실제 UI 검증은 해당 앱 창에서 수행. 화면은 원격 인증 결과를 직접 표시하지 않으므로 원격 연결은 별도 도구 호출로 검증. 마지막 검증 뒤 연결 켜짐 상태 유지.
+
+새 모듈 4개의 TypeScript 규칙 검사 통과. 변경 코드 자체 검토, 수정 보고서 문장 검사와 문맥 검토 수행. 후속 수정에서는 별도 검토 에이전트를 사용하지 않음.
+
+# 2026-11-16 전체 점검 수정분의 첫 설치 적용 검증
+
+버전 1.3.0에 전체 점검 수정분을 로컬 적용. GitLab 배포는 사용자 요청으로 보류. 설치 위치: `C:\Users\USER\AppData\Local\Programs\connect to aside`.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| 설치 파일 교체 | pass | 실행 파일, 브리지, 운영 의존성, 설정 스크립트와 문서 3,745개 해시 일치. `.omo/evidence/installed-20261116/installation.json` |
+| 설정·인증 보존 | pass | 기존 설정·인증 관련 파일 7개 해시 유지. 비밀값 출력이나 평문 인증 백업 없이 검사 |
+| 운영 재연결 | pass | 새 설치 프로세스의 로컬 인증 성공, 터널 readyz HTTP 200, 연결된 DESKTOP 앱의 runtime_status 성공 |
+| 실제 설치본 stdio MCP | pass | 설치 폴더의 Node와 cli.js로 11/11. 파일 생성·복구, 명령·입력, 연결 차단·재허용. `installed-20261116/stdio.txt` |
+| 실제 설치본 Aside | pass | 설치된 Core 모듈을 직접 불러와 26/26. 관찰·입력·캡처·승인·업로드·다운로드·화면 참조 검사. `installed-20261116/browser.txt` |
+| 설치본 통합 작업 | pass | 설치된 Core와 MCP 도구로 7/7. 파일·명령·브라우저 5단계를 한 번의 요청으로 완료. `installed-20261116/workflow.txt` |
+| 관리 페이지 자동 갱신 | pass | 실제 Aside에서 DOM 교체 뒤 펼침 상태와 키보드 초점 유지. `installed-20261116/admin-ui-final.txt` |
+| 현재 앱의 브라우저 연결 | pass | DESKTOP 앱 browser_status probe 성공, ready 상태 확인 |
+| 보안 의존성 | pass | 설치된 Hono 4.13.18 확인 |
+| GitLab·원격 Worker 배포 | not-run | 사용자 요청으로 배포 보류. 설치 폴더의 Worker 소스 교체와 원격 배포는 구분 |
+
+시험 증거의 공통 위치는 `.omo/evidence/`. 파일 쓰기는 임시 앱 데이터와 전용 시험 폴더에서 수행. 기존 프로그램 파일 백업은 `C:\Users\USER\AppData\Local\ConnectToAsideCodeBackups\audit-fb27158843e84ecfbcbbb52016df7a8a`에 보관. 프로세스 경로와 시작 시각을 확인한 뒤 해당 프로세스만 종료했으며 하위 트리 전체 종료는 사용하지 않음.
+
+관리 페이지 시험은 초기 두 실행에서 BROWSER_SCRIPT_ERROR가 발생했으며 세부 원인은 미확인. 진단 실행에서는 펼침·초점은 유지됐지만 고정 3.6초 안에 DOM 교체가 관찰되지 않음. 시험의 대기 조건을 최대 20초 내 실제 DOM 교체 확인으로 변경한 최종 실행에서 모두 통과. 제품 코드는 이 추가 확인 과정에서 변경하지 않음.
+
+# 2026-11-16 전체 점검 수정 검증
+
+기준 커밋 `64c62e2`, 버전 1.3.0 로컬 작업 트리. 시작 시 16개 파일 269개 시험 통과. 구조 설명 후 확인된 결함 수정. 상세 내용은 [전체 점검 보고서](AUDIT_2026-11-16.md) 참조.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| TypeScript 빌드 | pass | npx tsc -p tsconfig.json 종료 0 |
+| 전체 단위·통합 시험 | pass | 22개 파일 373/373, 44.21초. ../.omo/evidence/audit-full-tests.txt |
+| 수정 전 재현 | pass | 파일 경계 21개, Core·설정 초기 14개, CLI 포함 설정 16개, 브라우저 초기 5개와 연결 교체 1개, 명령 문자 4개 등 각 담당 증거에 red/green 기록. 겹치는 시험은 합산하지 않음 |
+| 실제 stdio MCP | pass | 11/11. 파일·명령·복구·입력·연결 차단과 재허용. ../.omo/evidence/audit-stdio-e2e.txt |
+| 실제 Aside | pass | CLI 1.26.1115.1556에서 26/26. 관찰·입력·승인·캡처·파일 전송·오래된 화면 참조 차단. ../.omo/evidence/audit-aside-e2e.txt |
+| 한 번의 통합 작업 요청 | pass | 7/7. 파일·명령·브라우저 5단계의 최종 결과와 부분 실패 시 후속 변경 차단. ../.omo/evidence/audit-workflow-e2e.txt |
+| 실제 관리 페이지 자동 갱신 | pass | Aside에서 펼친 통합 작업과 summary 초점 유지. DOM 교체 발생까지 확인. ../.omo/evidence/workflow-ui-retention.json |
+| Windows 컴파일·회귀 | pass | 멈춘 프로세스, 상속 스트림, 동시 대량 출력, 종료 코드, 기존 트레이·프로필 시험 통과. ../.omo/evidence/audit-windows-tests.txt |
+| Secure Tunnel 설정 교체 | pass | Windows PowerShell 5.1에서 임시 데이터와 가짜 클라이언트로 7개 시나리오 통과. 진단·접근 실패, 기존·신규 설정 게시 실패 복구, 정상 DPAPI 읽기, 입력 방식별 검사. ../.omo/evidence/audit-setup-tests.txt |
+| 진단·공개 E2E 스크립트 | pass | 격리 child/mock 검사 15항목. 실제 공개 OAuth 시험과 구분. ../.omo/evidence/task-2-script-check.txt |
+| 의존성 | pass | Hono 4.13.13에서 4.13.18로 해당 잠금 항목만 변경. npm audit 및 npm audit --omit=dev 0건 |
+| 독립 코드 검토 | pass | 연결 교체 중 종료 경합 추가 발견 후 수정·재검토 승인. LOW 테스트 타입 단언 의견 유지. ../.omo/evidence/connect-audit-code-review.md |
+| Connect to Aside 설치·배포 | not-run | 로컬 소스 수정 범위. 버전 올리기·설치본 교체·GitLab push 미실행 |
+| Worker 배포·자동 업데이트 실설치 | not-run | 전달 URL과 설치 조건은 격리 시험만 수행 |
+| 여러 실제 프로필·ARM64·새 PC | not-run | 해당 환경의 실제 실행 증거 없음 |
+
+실제 쓰기 시험은 임시 앱 데이터와 전용 시험 폴더에서 실행. Aside CLI 갱신은 스킬의 요구에 따라 수행했으며 Connect to Aside 설치본 갱신과 구분. 새 검사 결과는 과거 docs/evidence의 날짜별 기록을 덮어쓰지 않고 .omo/evidence에 보관. 설정 교체 시험을 처음 PowerShell 7에서 실행했을 때 시험용 EXE의 Add-Type 생성이 미지원이라 실패했으며, 배포 스크립트가 사용하는 Windows PowerShell 5.1로 다시 실행해 통과.
+
 # 1.3.0 배포 전 최종 검증
 
 | 검사 | 상태 | 근거 |

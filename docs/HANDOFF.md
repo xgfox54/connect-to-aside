@@ -1,6 +1,6 @@
-# Connect to Aside 인수인계 — 0.1.0-beta.8
+# Connect to Aside 개발 인수인계
 
-갱신: 2026-10-03. beta.8 변경은 CHANGELOG.md와 BASELINE_AND_GAPS.md를 보세요. 새 모듈: `src/workspace/fileOps.ts`(파일 작업과 되돌리기 기록), `src/commands/processes.ts`(프로세스·포트 조회). 이 문서는 현재 소스 작업 스냅샷 기준입니다. Git HEAD만으로 미커밋 변경을 복원할 수 없으므로 함께 생성된 source.tar.gz를 사용하세요.
+기준: 1.3.0 소스와 2026-11-16 로컬 점검 수정. 현재 구조·수정 사항·검토 대기 항목은 [전체 점검 보고서](AUDIT_2026-11-16.md), 실행한 검사는 [TEST_REPORT.md](TEST_REPORT.md) 참조. 미커밋 변경은 Git HEAD에 포함되지 않으므로 인계할 때 변경 파일도 함께 보존해야 함.
 
 ## 구조
 
@@ -10,13 +10,15 @@
 - `src/mcp/tools.ts`: 모든 도구의 connectionEnabled 검사.
 - `src/admin`: 관리 페이지와 로컬 인증 API.
 - `src/adapters/aside`: 실제 Aside 연결, 고정 템플릿, URL 제한.
+- `src/workflows`: 통합 작업 계획·단계 실행·재시작 기록.
+- `src/update/autoUpdate.ts`: 배포자 서명·해시 검증과 설치 조건 확인.
 - `packaging/ConnectToAsideApp.cs`: WinForms EXE, 창 닫기/최소화 시 트레이 유지.
 - `packaging/secure-tunnel`: 설정·실행·이동한 설치 경로 갱신.
 - `scripts/package.ps1`: 같은 버전에서 ZIP/설치 EXE 생성.
 
 ## 수정 시작
 
-source.tar.gz를 새 폴더에 풀고 Node 24 이상에서:
+검토할 버전의 소스를 새 폴더에 준비하고 Node 24 이상에서:
 
 ```powershell
 npm ci
@@ -40,7 +42,7 @@ E2E는 실행 전 소스를 빌드합니다. Aside 결과에는 소스 지문과
 ## 배포
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1 -Version 0.1.0-beta.8
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
 Inno Setup 6가 필요합니다. 생성 ZIP 안에는 실행 EXE와 그 C# 소스, Node 런타임, 브리지 코드, 터널 스크립트가 포함됩니다. 전체 개발 소스는 별도 source.tar.gz입니다. ZIP/EXE/source/체크섬을 같은 작업 스냅샷으로 갱신하세요.
@@ -51,6 +53,6 @@ Inno Setup 6가 필요합니다. 생성 ZIP 안에는 실행 EXE와 그 C# 소�
 
 ## 확인 상태와 남은 범위
 
-정확한 이번 테스트 결과는 TEST_REPORT.md의 beta.8 절과 docs/evidence를 확인하세요. 과거 beta.3~6 결과는 현재 빌드의 검증으로 취급하지 않습니다.
+현재 검증 결과는 TEST_REPORT.md 맨 위의 날짜와 근거 파일에서 확인. 아래 과거 버전 기록은 당시 소스에 대한 결과이며 현재 빌드의 증거로 대체하지 않음.
 
-트레이는 구현됐습니다. 부팅 자동 시작, 코드 서명, 자동 업데이트는 아직 제공하지 않습니다. 실제 웹 ChatGPT 세션의 새 버전 재검증과 새 PC 전체 설치 검증은 별도 기록이 필요합니다. Google Drive 업로드는 이 수정 작업에 포함되지 않습니다.
+트레이·Windows 로그인 시 자동 시작·자동 업데이트 구현 완료. 자동 업데이트는 Ed25519 배포자 서명과 해시 검증 사용. Windows EXE의 Authenticode 서명은 미제공. 실제 웹 ChatGPT 세션, 새 PC 설치, ARM64 실기기, 서로 다른 실제 브라우저 프로필 검증은 로컬 테스트와 구분하여 기록.

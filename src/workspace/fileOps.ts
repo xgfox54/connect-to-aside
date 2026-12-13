@@ -1,10 +1,10 @@
 import { createReadStream } from "node:fs";
-import { cp, lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, truncate } from "node:fs/promises";
+import { cp, lstat, mkdir, open, readdir, readFile, rename, rm, stat, truncate } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { Project } from "../core/config.js";
 import { BridgeError, sha256 } from "../core/util.js";
-import { atomicReplace, isSensitivePath, type FileService } from "./files.js";
+import { atomicReplace, type FileService } from "./files.js";
 import type { ResolvedPath } from "./pathGuard.js";
 
 /** What a file change did, kept in the operation receipt so file_restore can undo it later. */
@@ -122,14 +122,14 @@ function decodeBase64(b64: string): Buffer {
   return buf;
 }
 
-function sniff(head: Buffer): "utf-8" | "utf-8-bom" | "utf-16" | "binary" | "non-utf8-text" {
+function sniff(head: Buffer, sampled: boolean): "utf-8" | "utf-8-bom" | "utf-16" | "binary" | "non-utf8-text" {
   if (head.length >= 2 && ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff))) return "utf-16";
   const bom = head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf;
   const body = bom ? head.subarray(3) : head;
   if (body.includes(0)) return "binary";
   try {
-    // a multibyte sequence may be cut at the end of the sample
-    new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(0, Math.max(0, body.length - 4)));
+    // Only a partial sample may end with an unfinished UTF-8 sequence.
+    new TextDecoder("utf-8", { fatal: true }).decode(body, { stream: sampled });
     return bom ? "utf-8-bom" : "utf-8";
   } catch {
     return "non-utf8-text";
@@ -168,7 +168,7 @@ export class FileOps {
     } finally {
       await fh.close();
     }
-    return { ...base, type: "file", size: st.size, hardLinks: st.nlink, contentKind: sniff(head), sha256: opts.hash === false ? null : await hashFile(r.abs) };
+    return { ...base, type: "file", size: st.size, hardLinks: st.nlink, contentKind: sniff(head, head.length < st.size), sha256: opts.hash === false ? null : await hashFile(r.abs) };
   }
 
   async readBytes(project: Project, path: string, offset = 0, length = 1024 * 1024) {
@@ -255,6 +255,9 @@ export class FileOps {
   private async prepareTransfer(src: Project, from: string, dst: Project, to: string, write: boolean) {
     const a = await this.files.resolve(src, from);
     const b = await this.files.resolve(dst, to);
+    if (write) this.files.assertWritable(src, a.rel);
+    else this.files.assertReadable(src, a.rel);
+    this.files.assertWritable(dst, b.rel);
     if (!a.rel) throw new BridgeError("PATH_INVALID", "the project root itself cannot be copied or moved");
     if (!b.rel) throw new BridgeError("PATH_INVALID", "a destination path is required");
     if (!a.exists) throw new BridgeError("NOT_FOUND", "'" + a.rel + "' does not exist");
@@ -296,7 +299,7 @@ export class FileOps {
       if (!r.rel) throw new BridgeError("PATH_INVALID", "the project root cannot be deleted");
       if (!r.exists) throw new BridgeError("NOT_FOUND", "'" + r.rel + "' does not exist");
       const tree = await walkTree(r.abs);
-      if (r.stats?.isDirectory() && tree.entries.length > 1 && !recursive) throw new BridgeError("DIRECTORY_NOT_EMPTY", "'" + r.rel + "' is a non-empty folder; set recursive:true");
+      if (r.stats?.isDirectory() && tree.entries.length > 0 && !recursive) throw new BridgeError("DIRECTORY_NOT_EMPTY", "'" + r.rel + "' is a non-empty folder; set recursive:true");
       this.assertTree(project, r.rel, tree, true);
       targets.push({ r, tree });
     }
@@ -374,6 +377,7 @@ export class FileOps {
         } else if (u.kind === "mkdir") {
           const p = this.projectOf(u.projectId);
           const r = await this.files.resolve(p, u.path);
+          this.files.assertWritable(p, r.rel);
           if (!r.exists) {
             out.restored.push(u.path);
             continue;

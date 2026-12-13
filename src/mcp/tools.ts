@@ -33,7 +33,11 @@ export function buildMcpServer(core: Core): McpServer {
   const register = <S extends z.ZodRawShape>(name: string,
     config: { title?: string; description: string; inputSchema: S; annotations: import("@modelcontextprotocol/sdk/types.js").ToolAnnotations },
     cb: (args: z.output<z.ZodObject<S>>) => Promise<CallToolResult>,
-  ) => catalog.register(server, name, config, cb);
+  ) => catalog.register(server, name, config, async args => {
+    if (name === "runtime_status") return cb(args);
+    try { return await core.updateAdmission.run(() => cb(args)); }
+    catch (error) { return toResult(await core.read(() => { throw error; })); }
+  });
   const ro = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
   const run = async (fn: () => Promise<ToolOutcome> | ToolOutcome, browserTool?: string, diagnostic = false): Promise<CallToolResult> => {
     const invoke = async () => {

@@ -1,4 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $Host.UI.RawUI.WindowTitle = 'Connect to Aside (Secure MCP Tunnel)'
 $builtInModules = Join-Path $PSHOME 'Modules'
 $env:PSModulePath = "$builtInModules;$env:PSModulePath"
@@ -18,6 +19,15 @@ if (Test-Path $lock) {
   if ($proc -and $proc.CommandLine -match ' serve') {
     Write-Host '공개 주소 모드(Connect to Aside 시작)가 실행 중입니다. 그 창을 닫은 뒤 다시 실행하세요.'
     exit 2
+  }
+  if ($proc -and $proc.CommandLine -match 'cli\.js"?\s+stdio(\s|$)') {
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.ParentProcessId)" -ErrorAction SilentlyContinue
+    if (-not $parent -or $parent.Name -ne 'tunnel-client.exe' -or $parent.CreationDate -gt $proc.CreationDate) {
+      # The tunnel that started this bridge has exited. The leftover bridge still holds the lock and would block the new one.
+      & (Join-Path $env:WINDIR 'System32\taskkill.exe') /PID $owner /T /F | Out-Null
+      Wait-Process -Id $owner -Timeout 10 -ErrorAction SilentlyContinue
+      Write-Host '터널 없이 남아 있던 이전 연결 프로세스를 종료했습니다.'
+    }
   }
 }
 . (Join-Path $PSScriptRoot 'update-tunnel-profile.ps1')

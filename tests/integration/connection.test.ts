@@ -9,6 +9,8 @@ import { LocalApprovalOAuth } from '../../src/security/oauth.js';
 import { buildMcpServer } from '../../src/mcp/tools.js';
 import { dataPath } from '../../src/core/appdata.js';
 import { sandbox } from '../helpers.js';
+import { writeFileSync } from 'node:fs';
+import { reserveUpdate } from '../../src/update/reservation.js';
 
 let core: Core;
 let admin: AdminServer;
@@ -42,6 +44,43 @@ const setConnection = (enabled: boolean) => fetch(`http://127.0.0.1:${admin.port
 });
 
 describe('local connection switch', () => {
+  it('blocks new file, command and workflow requests until an update reservation is released', async () => {
+    writeFileSync(dataPath('core.lock'), JSON.stringify({ pid: process.pid }));
+    writeFileSync(dataPath('runtime.json'), JSON.stringify({ adminPort: admin.port }));
+    const release = await reserveUpdate();
+    try {
+      const requests = [
+        { name: 'file_create', arguments: { projectId, path: 'update.txt', content: 'blocked', clientRequestId: 'update-file-001' } },
+        { name: 'command_start', arguments: { projectId, argv: [process.execPath, '-e', 'process.exit(0)'], clientRequestId: 'update-command-001' } },
+        { name: 'workflow_run', arguments: { clientRequestId: 'update-workflow-001', steps: [{ id: 'file', tool: 'file_read', args: { projectId, path: 'update.txt' } }] } },
+      ];
+      for (const request of requests) {
+        const result = await client.callTool(request);
+        expect(result.structuredContent).toMatchObject({ status: 'failed', error: { code: 'UPDATE_PREPARING' } });
+      }
+      const status = await client.callTool({ name: 'runtime_status', arguments: {} });
+      expect(status.structuredContent).toMatchObject({ updatePreparing: true, runningJobs: 0 });
+    } finally { await release(); }
+    const created = await client.callTool({ name: 'file_create', arguments: { projectId, path: 'update.txt', content: 'allowed', clientRequestId: 'update-file-002' } });
+    expect(created.structuredContent).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('postpones the update while a command is running and lets that command finish', async () => {
+    writeFileSync(dataPath('core.lock'), JSON.stringify({ pid: process.pid }));
+    writeFileSync(dataPath('runtime.json'), JSON.stringify({ adminPort: admin.port }));
+    const started = await client.callTool({ name: 'command_start', arguments: { projectId, argv: [process.execPath, '-e', "process.stdin.once('data',()=>process.exit(0))"], stdin: true, clientRequestId: 'update-running-001' } });
+    const jobId = started.structuredContent?.jobId;
+    await expect(reserveUpdate()).rejects.toMatchObject({ code: 'UPDATE_BUSY' });
+    await client.callTool({ name: 'command_input', arguments: { jobId, data: 'finish\n', clientRequestId: 'update-input-001' } });
+    const ended = await client.callTool({ name: 'command_wait', arguments: { jobId, waitSeconds: 10 } });
+    expect(ended.structuredContent).toMatchObject({ job: { status: 'succeeded' } });
+    const release = await reserveUpdate(); await release();
+  });
+
+  it('requires local authentication for update reservation', async () => {
+    const result = await fetch(`http://127.0.0.1:${admin.port}/api/update/prepare`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ownerPid: process.pid }) });
+    expect(result.status).toBe(401);
+  });
   it('opens the admin page from a typed address and authorizes its API calls', async () => {
     // Given a browser that types the admin address without a launch link.
     const page = await fetch(`http://127.0.0.1:${admin.port}/`, { headers: { 'Sec-Fetch-Site': 'none' } });

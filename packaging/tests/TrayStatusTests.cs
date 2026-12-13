@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 internal static class TrayStatusTests
@@ -10,13 +11,74 @@ internal static class TrayStatusTests
         return typeof(ConnectionWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
     }
 
-    [STAThread]
-    private static int Main()
+    private static int Fixture(string mode)
     {
+        if (mode == "hang" || mode == "hold") { Thread.Sleep(2500); return 0; }
+        if (mode == "fill")
+        {
+            Console.Error.Write(new string('e', 256 * 1024));
+            Console.Out.Write(new string('o', 256 * 1024));
+            return 0;
+        }
+        if (mode == "inherit")
+        {
+            using (var child = Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--fixture hold") { UseShellExecute = false, CreateNoWindow = true })) { }
+            return 0;
+        }
+        Console.Write("fixture output");
+        Console.Error.Write("fixture error");
+        return 7;
+    }
+
+    private static CapturedProcessResult Capture(string mode, int timeout)
+    {
+        return CapturedProcess.Run(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--fixture " + mode)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+        }, timeout);
+    }
+
+    private static int CheckCapturedProcesses()
+    {
+        var elapsed = Stopwatch.StartNew();
+        var hanging = Capture("hang", 300);
+        if (!hanging.TimedOut || elapsed.ElapsedMilliseconds > 1500)
+        {
+            Console.WriteLine("FAIL: hanging fixture exceeded 300 ms deadline; elapsed=" + elapsed.ElapsedMilliseconds + "; timedOut=" + hanging.TimedOut);
+            return 20;
+        }
+        Console.WriteLine("PASS: hanging fixture returned within deadline allowance");
+        elapsed.Restart();
+        var inherited = Capture("inherit", 300);
+        if (!inherited.TimedOut || elapsed.ElapsedMilliseconds > 1500) return 21;
+        Console.WriteLine("PASS: inherited output streams did not extend deadline");
+        var filled = Capture("fill", 3000);
+        if (filled.TimedOut || filled.ExitCode != 0 || filled.Output.Length != 256 * 1024 || filled.Error.Length != 256 * 1024) return 22;
+        Console.WriteLine("PASS: stdout and stderr were drained concurrently");
+        var success = Capture("success", 3000);
+        if (success.TimedOut || success.ExitCode != 7 || success.Output != "fixture output" || success.Error != "fixture error") return 23;
+        Console.WriteLine("PASS: completed fixture preserved exit code and output");
+        return 0;
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "--fixture") return Fixture(args[1]);
+        var processResult = CheckCapturedProcesses();
+        if (processResult != 0) return processResult;
         if (ConnectionWindow.ClassifyLocalState(true, true) != LocalTunnelState.Running) return 1;
         if (ConnectionWindow.ClassifyLocalState(false, true) != LocalTunnelState.Starting) return 2;
         if (ConnectionWindow.ClassifyLocalState(true, false) != LocalTunnelState.Stopped) return 3;
         if (ConnectionWindow.ClassifyLocalState(false, false) != LocalTunnelState.Stopped) return 4;
+        if (!ConnectionWindow.KeepTunnelError(true, false) || !ConnectionWindow.KeepTunnelError(false, false) || ConnectionWindow.KeepTunnelError(false, true)) return 10;
+        if (ConnectionWindow.TunnelErrorText("Connect to Aside stdio 모드 실행 중") != null) return 11;
+        var lease = ConnectionWindow.TunnelErrorText("오류: Another bridge process or update owns this data directory, or its lock is unavailable.");
+        if (lease == null || !lease.StartsWith("이전 연결 프로세스")) return 12;
+        if (ConnectionWindow.TunnelErrorText("오류: 인증 실패") != "인증 실패") return 13;
+        var startInfo = ConnectionWindow.TunnelStartInfo("powershell.exe", "run.ps1", ".");
+        if (startInfo.StandardErrorEncoding.WebName != "utf-8" || startInfo.StandardOutputEncoding.WebName != "utf-8") return 14;
+        Console.WriteLine("PASS: stale external-tunnel error cleared; start notice ignored; lease error explained; UTF-8 tunnel output");
         using (var window = new ConnectionWindow())
         using (var currentProcess = Process.GetCurrentProcess())
         {

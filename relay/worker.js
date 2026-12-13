@@ -64,8 +64,13 @@ export default {
     headers.set("x-forwarded-host", url.host);
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
     try {
+      const target = new URL(upstream);
+      const origin = target.origin;
+      target.pathname = url.pathname;
+      target.search = url.search;
+      if (target.origin !== origin) throw new Error("upstream origin changed");
       // iron-laws: ignore[IL-506] the target origin is only set through the HMAC-signed /__cta/upstream call and must be https://*.trycloudflare.com/; requests can change the path only
-      return await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: "manual" });
+      return await fetch(target, { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: "manual" });
     } catch {
       return Response.json({ error: "bridge_unreachable", message: "Connect to Aside tunnel is restarting; retry shortly" }, { status: 502 });
     }

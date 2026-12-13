@@ -59,4 +59,27 @@ await changeAccess(true);
 const restored = await client.callTool({ name: "project_list", arguments: {} });
 check("S7", "local switch restores existing stdio session", restored.structuredContent?.status === "succeeded");
 await client.close();
+
+// tunnel-client closing the pipe (crash or exit) must release the data-directory lease.
+const { spawn } = await import("node:child_process");
+const startBridge = () => new Promise((resolve) => {
+  const child = spawn(process.execPath, [cli, "stdio"], { env, stdio: ["pipe", "pipe", "pipe"] });
+  let err = "";
+  const timer = setTimeout(() => resolve({ child, ready: false, err }), 20_000);
+  child.stderr.on("data", (d) => { err += d.toString("utf8"); if (err.includes("stdio 모드 실행 중")) { clearTimeout(timer); resolve({ child, ready: true, err }); } });
+  child.once("exit", () => { clearTimeout(timer); resolve({ child, ready: false, err }); });
+});
+const exitWithin = (child, ms) => new Promise((resolve) => {
+  if (child.exitCode !== null) return resolve(true);
+  const timer = setTimeout(() => resolve(false), ms);
+  child.once("exit", () => { clearTimeout(timer); resolve(true); });
+});
+const first = await startBridge();
+first.child.stdin.end();
+const firstExited = await exitWithin(first.child, 15_000);
+const second = await startBridge();
+check("S12", "bridge exits when its stdin closes and the next bridge can start", first.ready && firstExited && second.ready, JSON.stringify({ firstReady: first.ready, firstExited, secondReady: second.ready, err: second.err.trim().slice(0, 160) }));
+second.child.stdin.end();
+if (!(await exitWithin(second.child, 15_000))) second.child.kill();
+if (!firstExited) first.child.kill();
 process.exit(results.every((r) => r.ok) ? 0 : 1);

@@ -83,6 +83,68 @@ describe("binary files", () => {
 });
 
 describe("folders, copy, move, delete and restore", () => {
+  it.each(["copy", "move"] as const)("transfers an authorized empty folder with %s and restores it", async (kind) => {
+    const from = "empty-normal-" + kind;
+    const to = from + "-target";
+    mkdirSync(join(wsA, from));
+    const result = await core.fileTransfer(kind, { projectId: a.id, from, to, toProjectId: b.id, clientRequestId: id() });
+    expect(S(result)).toMatchObject({ status: "succeeded", files: 0, dirs: 0 });
+    expect(existsSync(join(wsB, to))).toBe(true);
+    expect(existsSync(join(wsA, from))).toBe(kind === "copy");
+    expect(S(await core.fileRestore({ operationId: S(result).operationId, clientRequestId: id() })).status).toBe("succeeded");
+    expect(existsSync(join(wsA, from))).toBe(true);
+    expect(existsSync(join(wsB, to))).toBe(false);
+  });
+
+  it.each([
+    ["copy", "source-off", "PERMISSION_DENIED"],
+    ["move", "source-read", "PERMISSION_DENIED"],
+    ["copy", "destination-read", "PERMISSION_DENIED"],
+    ["move", "destination-read", "PERMISSION_DENIED"],
+    ["copy", "source-sensitive", "SENSITIVE_FILE_BLOCKED"],
+    ["move", "source-sensitive", "SENSITIVE_FILE_BLOCKED"],
+    ["copy", "destination-sensitive", "SENSITIVE_FILE_BLOCKED"],
+    ["move", "destination-sensitive", "SENSITIVE_FILE_BLOCKED"],
+  ] as const)("blocks empty-folder %s for %s without changes", async (kind, boundary, expected) => {
+    const source = structuredClone(a);
+    const destination = structuredClone(b);
+    if (boundary === "source-off") source.permissions.files = "off";
+    if (boundary === "source-read") source.permissions.files = "read";
+    if (boundary === "destination-read") destination.permissions.files = "read";
+    source.permissions.allowSensitiveFiles = false;
+    destination.permissions.allowSensitiveFiles = false;
+    const prefix = "empty-blocked-" + kind + "-" + boundary;
+    const from = prefix + (boundary === "source-sensitive" ? "/.ssh" : "/source");
+    const to = prefix + (boundary === "destination-sensitive" ? "/.ssh" : "/target");
+    mkdirSync(join(wsA, from), { recursive: true });
+    await expect(core.fileOps[kind](source, from, destination, to)).rejects.toMatchObject({ code: expected });
+    expect(existsSync(join(wsA, from))).toBe(true);
+    expect(existsSync(join(wsB, prefix))).toBe(false);
+  });
+
+  it("keeps a created folder when write permission is revoked before undo", async () => {
+    const root = join(wsA, "revoke-project");
+    mkdirSync(root);
+    const project = core.config.addProject(root, "revoke", "full-write");
+    const created = await core.fileOps.mkdir(project, "created/nested");
+    core.config.update((cfg) => {
+      for (const p of cfg.projects) if (p.id === project.id) p.permissions.files = "read";
+    });
+    const restored = await core.fileOps.restore(created.undo);
+    expect(restored.restored).toEqual([]);
+    expect(restored.conflicts).toMatchObject([{ path: "created", code: "PERMISSION_DENIED" }]);
+    expect(existsSync(join(root, "created/nested"))).toBe(true);
+  });
+
+  it.each(["file", "dir"] as const)("rejects nonrecursive deletion with one child %s", async (kind) => {
+    const path = "single-child-" + kind;
+    mkdirSync(join(wsA, path));
+    if (kind === "file") writeFileSync(join(wsA, path, "child"), "preserved");
+    else mkdirSync(join(wsA, path, "child"));
+    expect(code(await core.fileDelete({ projectId: a.id, paths: [path], recursive: false, clientRequestId: id() }))).toBe("DIRECTORY_NOT_EMPTY");
+    expect(existsSync(join(wsA, path, "child"))).toBe(true);
+  });
+
   beforeAll(() => {
     mkdirSync(join(wsA, "src", "sub"), { recursive: true });
     writeFileSync(join(wsA, "src", "a.txt"), "alpha\r\n");

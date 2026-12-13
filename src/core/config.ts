@@ -67,6 +67,22 @@ export function defaultConfig(): BridgeConfig {
   };
 }
 
+function normalizePermissions(cfg: BridgeConfig): BridgeConfig {
+  if (!["off", "observe", "control", "full"].includes(cfg.browser.access)) cfg.browser.access = "off";
+  for (const project of cfg.projects) {
+    const permissions = project.permissions;
+    const validCommands = ["off", "approve", "full"].includes(permissions?.commands);
+    project.permissions = {
+      ...permissions,
+      files: ["off", "read", "write"].includes(permissions?.files) ? permissions.files : "off",
+      commands: validCommands ? permissions.commands : "off",
+      allowSensitiveFiles: permissions?.allowSensitiveFiles === true,
+      ...(!validCommands ? { commandsFullUntil: null } : {}),
+    };
+  }
+  return cfg;
+}
+
 export class ConfigStore {
   private cfg: BridgeConfig;
   private mtimeMs = 0;
@@ -82,14 +98,14 @@ export class ConfigStore {
     } catch {
       this.mtimeMs = 0;
     }
-    return {
+    return normalizePermissions({
       ...base,
       ...raw,
       http: { ...base.http, ...(raw.http ?? {}) },
       browser: { ...base.browser, ...(raw.browser ?? {}) },
       relay: { ...base.relay, ...(raw.relay ?? {}) },
       projects: raw.projects ?? [],
-    };
+    });
   }
 
   get(): BridgeConfig {
@@ -101,6 +117,7 @@ export class ConfigStore {
   update(mutate: (cfg: BridgeConfig) => void): BridgeConfig {
     const cfg = structuredClone(this.get());
     mutate(cfg);
+    normalizePermissions(cfg);
     writeJsonAtomic(this.file, cfg);
     this.cfg = cfg;
     this.mtimeMs = statSync(this.file).mtimeMs;
@@ -114,7 +131,7 @@ export class ConfigStore {
   }
 
   addProject(root: string, name: string | undefined, preset: string): Project {
-    const perms = PRESETS[preset];
+    const perms = Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : undefined;
     if (!perms) throw new BridgeError("INVALID_PRESET", `unknown preset '${preset}'. Use one of: ${Object.keys(PRESETS).join(", ")}`);
     let real: string;
     try {

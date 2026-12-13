@@ -12,7 +12,7 @@ internal sealed class UpdateOutcome
     public string detail { get; set; }
 }
 
-/// <summary>Automatic update setting and runner. The bundled Node runtime does the network work (GitLab needs TLS 1.3).</summary>
+/// <summary>Automatic update setting and runner. The bundled Node runtime does the network work (GitLab and GitHub need modern TLS).</summary>
 internal static class AutoUpdate
 {
     private static string DataDir()
@@ -72,6 +72,14 @@ internal static class AutoUpdate
     {
         var appDir = AppDomain.CurrentDomain.BaseDirectory;
         var node = Path.Combine(appDir, "runtime", "node.exe");
+        if (command == "install")
+        {
+            var runtimeDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ConnectToAsideUpdateRuntime");
+            Directory.CreateDirectory(runtimeDir);
+            var updateNode = Path.Combine(runtimeDir, "node.exe");
+            File.Copy(node, updateNode, true);
+            node = updateNode;
+        }
         var cli = Path.Combine(appDir, "app", "dist", "cli.js");
         var start = new ProcessStartInfo(node, "\"" + cli + "\" update " + command)
         {
@@ -85,6 +93,7 @@ internal static class AutoUpdate
             var error = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(timeoutMs))
             {
+                if (command == "install") throw new InvalidOperationException("업데이트가 아직 진행 중입니다. 완료될 때까지 새 작업 접수를 기다립니다.");
                 try { process.Kill(); }
                 catch (InvalidOperationException) { } // iron-laws: ignore[IL-301] the process already exited between the timeout and Kill
                 throw new InvalidOperationException("자동 업데이트 작업이 너무 오래 걸려 중단했습니다.");

@@ -5,25 +5,27 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+let client;
+try {
+if (process.argv.includes("--repl")) throw new Error("ARBITRARY_REPL_DISABLED");
 const exe = process.env.CTA_ASIDE_CLI ?? join(process.env.LOCALAPPDATA ?? "", "Aside", "CLI", "current", "aside.exe");
 const out = join(process.cwd(), "docs", "evidence");
 mkdirSync(out, { recursive: true });
-const transport = new StdioClientTransport({ command: exe, args: ["mcp"], stderr: "pipe" });
-const client = new Client({ name: "connect-to-aside-probe", version: "0.1.0" });
+const transport = new StdioClientTransport({ command: exe, args: ["mcp", "--host", "local"], stderr: "pipe" });
+client = new Client({ name: "connect-to-aside-probe", version: "0.1.0" });
 const t0 = Date.now();
 await client.connect(transport);
-const info = { serverVersion: client.getServerVersion(), capabilities: client.getServerCapabilities(), initMs: Date.now() - t0 };
+const info = { connected: true, initMs: Date.now() - t0 };
 const list = await client.listTools();
 const schemaJson = JSON.stringify(list.tools.map((t) => ({ name: t.name, inputSchema: t.inputSchema, outputSchema: t.outputSchema ?? null })));
 const hash = createHash("sha256").update(schemaJson).digest("hex");
-writeFileSync(join(out, "aside-tools-list.json"), JSON.stringify({ collectedAt: new Date().toISOString(), cli: exe.replace(/C:\\Users\\[^\\]+/i, "%USERPROFILE%"), ...info, tools: list.tools }, null, 2));
+const summary = { ...info, toolCount: list.tools.length, replAvailable: list.tools.some((t) => t.name === "repl"), hash };
+writeFileSync(join(out, "aside-tools-list.json"), JSON.stringify({ collectedAt: new Date().toISOString(), ...summary }, null, 2));
 writeFileSync(join(out, "aside-tool-schema-hash.txt"), hash + "\n");
-console.log(JSON.stringify({ ...info, toolNames: list.tools.map((t) => t.name), hash }, null, 2));
-for (const t of list.tools) console.log(t.name, JSON.stringify(t.inputSchema), JSON.stringify(t.annotations ?? {}));
-if (process.argv.includes("--repl")) {
-  const code = process.argv[process.argv.indexOf("--repl") + 1];
-  const t1 = Date.now();
-  const res = await client.callTool({ name: "repl", arguments: JSON.parse(code) });
-  console.log("REPL_RESULT", Date.now() - t1, "ms", JSON.stringify(res).slice(0, 4000));
+console.log(JSON.stringify(summary, null, 2));
+} catch (error) {
+  console.error(error?.message === "ARBITRARY_REPL_DISABLED" ? "ARBITRARY_REPL_DISABLED" : "ASIDE_PROBE_FAILED; response and exception bodies omitted");
+  process.exitCode = 1;
+} finally {
+  await client?.close().catch(() => { process.exitCode = 1; });
 }
-await client.close();

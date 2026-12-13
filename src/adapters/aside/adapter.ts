@@ -65,6 +65,7 @@ export class AsideAdapter {
   private clientArgs = "";
   private clientPath = "";
   private generation = 0;
+  private lifecycle = 0;
   private readonly requests = new Mutex();
   private connecting: Promise<Client> | null = null;
   readonly callCounts: Record<string, number> = {};
@@ -91,7 +92,7 @@ export class AsideAdapter {
     this.state.state = ["cli_missing", "schema"].includes(error.diagnostic.category) ? "blocked" : "degraded";
     this.state.detail = error.message;
   }
-  private async connect(timeoutMs: number): Promise<Client> {
+  private async connect(timeoutMs: number, lifecycle: number): Promise<Client> {
     const location = this.locateCli();
     const cli = location.path;
     Object.assign(this.state, { cliPath: cli, cliResolvedVia: location.via, profile: this.profile() });
@@ -109,7 +110,9 @@ export class AsideAdapter {
     };
     try {
       await bounded(client.connect(transport, { timeout: timeoutMs }), timeoutMs);
+      this.requireLifecycle(lifecycle);
       const tools = await bounded(client.listTools(undefined, { timeout: timeoutMs }), timeoutMs);
+      this.requireLifecycle(lifecycle);
       const repl = tools.tools.find((tool) => tool.name === REPL_TOOL);
       const hash = repl ? sha256(stableStringify(repl.inputSchema)) : null;
       const compatibility = repl ? checkReplSchema(repl.inputSchema, hash, VERIFIED_REPL_SCHEMA_HASH, this.cfg().browser.acceptedReplSchemaHash) : null;
@@ -131,7 +134,8 @@ export class AsideAdapter {
       throw transportFailure(error, true);
     }
   }
-  private async ensure(timeoutMs: number): Promise<Client> {
+  private async ensure(timeoutMs: number, lifecycle: number): Promise<Client> {
+    this.requireLifecycle(lifecycle);
     // Requests are serialized, so replacement only occurs after the previous request has completed.
     if (this.client && (this.clientPath !== this.locateCli().path || this.clientArgs !== JSON.stringify(asideMcpArgs(this.cfg().browser)))) {
       const previous = this.client;
@@ -139,23 +143,32 @@ export class AsideAdapter {
       this.snapshots.clear();
       await Promise.allSettled([bounded(previous.close(), 1000)]);
     }
+    this.requireLifecycle(lifecycle);
     if (this.client) return this.client;
-    this.connecting ??= this.connect(timeoutMs).finally(() => { this.connecting = null; });
+    if (!this.connecting) {
+      const connecting = this.connect(timeoutMs, lifecycle).finally(() => { if (this.connecting === connecting) this.connecting = null; });
+      this.connecting = connecting;
+    }
     return bounded(this.connecting, timeoutMs);
+  }
+  private requireLifecycle(lifecycle: number): void {
+    if (lifecycle !== this.lifecycle) throw new BrowserFailure("BROWSER_CALL_FAILED", "connection_closed", "Browser connection was closed before this request completed.");
   }
   private async execute<T>(request: { title: string; code: string; options: CallOptions<T> }, parse: (result: ReplResult) => T): Promise<T> {
     const timeoutMs = Math.max(1, Math.min(request.options.timeoutMs ?? 130_000, 130_000));
     const deadline = Date.now() + timeoutMs;
     const args = JSON.stringify(asideMcpArgs(this.cfg().browser));
+    const lifecycle = this.lifecycle;
     let expired = false;
     const queued = this.requests.run(async () => {
+      this.requireLifecycle(lifecycle);
       if (expired || Date.now() >= deadline) throw new BrowserFailure("BROWSER_CALL_FAILED", "timeout", "Browser request expired before dispatch; no browser action was sent.");
-      return this.executeCall({ ...request, options: { ...request.options, timeoutMs: deadline - Date.now() } }, (result) => parse(result), args);
+      return this.executeCall({ ...request, options: { ...request.options, timeoutMs: deadline - Date.now() } }, (result) => parse(result), args, lifecycle);
     });
     try { return await bounded(queued, timeoutMs); }
     finally { expired = true; }
   }
-  private async executeCall<T>(request: { title: string; code: string; options: CallOptions<T> }, parse: (result: ReplResult) => T, args: string): Promise<T> {
+  private async executeCall<T>(request: { title: string; code: string; options: CallOptions<T> }, parse: (result: ReplResult) => T, args: string, lifecycle: number): Promise<T> {
     const timeoutMs = Math.max(1, Math.min(request.options.timeoutMs ?? 130_000, 130_000));
     const deadline = Date.now() + timeoutMs;
     const stats = this.state.replStats;
@@ -163,15 +176,18 @@ export class AsideAdapter {
     let attempted = false;
     let client: Client | undefined;
     try {
-      client = await this.ensure(Math.min(timeoutMs, 15_000));
+      client = await this.ensure(Math.min(timeoutMs, 15_000), lifecycle);
+      this.requireLifecycle(lifecycle);
       if (this.clientArgs !== args || args !== JSON.stringify(asideMcpArgs(this.cfg().browser))) throw new BrowserFailure("STALE_SNAPSHOT", "task", "Browser profile changed before dispatch; observe the selected profile again.");
       if (request.options.generation !== undefined && request.options.generation !== this.generation) throw new BrowserFailure("STALE_SNAPSHOT", "task", "Aside connection changed; observe the tab again before acting.");
       request.options.beforeCall?.();
+      this.requireLifecycle(lifecycle);
       this.callCounts[REPL_TOOL] = (this.callCounts[REPL_TOOL] ?? 0) + 1;
       for (const count of counts) { count.attempted++; count.inFlight++; }
       attempted = true;
       const remaining = Math.max(1, deadline - Date.now());
       const raw = await bounded(client.callTool({ name: REPL_TOOL, arguments: { title: request.title, code: request.code } }, undefined, { timeout: remaining }), remaining);
+      this.requireLifecycle(lifecycle);
       const value = parse(parseResponse(raw));
       if (this.client !== client) throw new BrowserFailure("BROWSER_CALL_FAILED", "connection_closed", "Aside MCP closed before the response could be verified.");
       for (const count of counts) count.succeeded++;
@@ -182,7 +198,7 @@ export class AsideAdapter {
     } catch (error) {
       const failure = transportFailure(error);
       if (attempted) for (const count of counts) count.failed++;
-      this.failure(failure);
+      if (lifecycle === this.lifecycle) this.failure(failure);
       if (["connection", "connection_closed", "timeout", "protocol"].includes(failure.diagnostic.category)) {
         this.snapshots.clear();
         if (!failure.keepConnection && client && this.client === client) {
@@ -211,11 +227,15 @@ export class AsideAdapter {
     return snapshot;
   }
   async close(): Promise<void> {
+    const lifecycle = ++this.lifecycle;
+    this.connecting = null;
     const client = this.client;
     this.client = null;
     this.snapshots.clear();
     await client?.close();
-    this.state.state = "not_started";
-    this.state.detail = "browser connection closed";
+    if (lifecycle === this.lifecycle && !this.client) {
+      this.state.state = "not_started";
+      this.state.detail = "browser connection closed";
+    }
   }
 }

@@ -44,6 +44,45 @@ internal static class Program
     }
 }
 
+internal sealed class CapturedProcessResult
+{
+    internal readonly int ExitCode;
+    internal readonly string Output;
+    internal readonly string Error;
+    internal readonly bool TimedOut;
+    internal CapturedProcessResult(int exitCode, string output, string error, bool timedOut)
+    {
+        ExitCode = exitCode; Output = output; Error = error; TimedOut = timedOut;
+    }
+}
+
+internal static class CapturedProcess
+{
+    internal static CapturedProcessResult Run(ProcessStartInfo start, int timeoutMs)
+    {
+        var elapsed = Stopwatch.StartNew();
+        using (var process = Process.Start(start))
+        {
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(Remaining(timeoutMs, elapsed)) ||
+                !Task.WaitAll(new Task[] { output, error }, Remaining(timeoutMs, elapsed)))
+            {
+                var timeout = new CapturedProcessResult(-1, "", "", true);
+                try { if (!process.HasExited) process.Kill(); }
+                catch (InvalidOperationException) { return timeout; }
+                return timeout;
+            }
+            return new CapturedProcessResult(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult(), false);
+        }
+    }
+
+    private static int Remaining(int timeoutMs, Stopwatch elapsed)
+    {
+        return (int)Math.Max(0, timeoutMs - elapsed.ElapsedMilliseconds);
+    }
+}
+
 internal static class RedirectionGuard
 {
     internal const string RelaunchedFlag = "--relaunched";
@@ -113,13 +152,7 @@ internal static class RedirectionGuard
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        using (var process = Process.Start(start))
-        {
-            process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            if (!process.WaitForExit(15000)) { try { process.Kill(); } catch (InvalidOperationException) { } return -1; } // iron-laws: ignore[IL-301] already exited
-            return process.ExitCode;
-        }
+        return CapturedProcess.Run(start, 15000).ExitCode;
     }
 
     /// <summary>Exit only after the clean copy is running, so a failed start never leaves the user without the app.</summary>
@@ -384,7 +417,7 @@ internal sealed class ConnectionWindow : Form
         autoUpdate.MinimumSize = new Size(0, 32);
         autoUpdate.Enabled = false;
         AddRow(settings, autoUpdate, 8);
-        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n작업 중이면 끝난 뒤 설치합니다.";
+        autoUpdateHelp.Text = "GitLab 또는 GitHub에 새 버전이 나오면 받아서 설치합니다.\n작업 중이면 끝난 뒤 설치합니다.";
         autoUpdateHelp.AutoSize = true;
         autoUpdateHelp.Tag = "muted";
         AddRow(settings, autoUpdateHelp, 0);
@@ -512,7 +545,7 @@ internal sealed class ConnectionWindow : Form
             case "failed": line = "마지막 확인에 실패했습니다. 나중에 다시 시도합니다."; break;
             default: line = "작업 중이면 끝난 뒤 설치합니다."; break;
         }
-        autoUpdateHelp.Text = "GitLab에 새 버전이 나오면 받아서 설치합니다.\n" + line;
+        autoUpdateHelp.Text = "GitLab 또는 GitHub에 새 버전이 나오면 받아서 설치합니다.\n" + line;
     }
 
     private async Task AutoUpdateTick()
@@ -574,11 +607,45 @@ internal sealed class ConnectionWindow : Form
         return !running ? LocalTunnelState.Stopped : ready ? LocalTunnelState.Running : LocalTunnelState.Starting;
     }
 
+    /// <summary>An error from this window's own tunnel no longer applies once another tunnel serves the connection.</summary>
+    internal static bool KeepTunnelError(bool owned, bool external)
+    {
+        return owned || !external;
+    }
+
+    /// <summary>Turns one stderr line from the tunnel and bridge into the text shown to the user, or null for normal notices.</summary>
+    internal static string TunnelErrorText(string line)
+    {
+        if (String.IsNullOrWhiteSpace(line)) return null;
+        var text = line.Trim();
+        if (text.StartsWith("Connect to Aside stdio ", StringComparison.Ordinal)) return null;
+        if (text.StartsWith("오류: ", StringComparison.Ordinal)) text = text.Substring(4);
+        if (text.IndexOf("owns this data directory", StringComparison.Ordinal) >= 0 || text.IndexOf("earlier bridge version is still running", StringComparison.Ordinal) >= 0)
+            return "이전 연결 프로세스가 남아 있어 새 연결을 시작하지 못했습니다. '연결 끄기'를 누른 뒤 '연결 켜기'를 다시 누르세요.";
+        return text;
+    }
+
+    /// <summary>The bridge and tunnel-client write UTF-8; the console code page would garble Korean text.</summary>
+    internal static ProcessStartInfo TunnelStartInfo(string powershell, string script, string baseDir)
+    {
+        return new ProcessStartInfo(powershell, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"")
+        {
+            WorkingDirectory = baseDir,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = new System.Text.UTF8Encoding(false),
+            StandardErrorEncoding = new System.Text.UTF8Encoding(false)
+        };
+    }
+
     private void ShowStatus(bool ready)
     {
         if (closing || IsDisposed) return;
         var owned = Owned();
         var external = !owned && FindTunnelClient() != 0;
+        if (!KeepTunnelError(owned, external)) lastError = "";
         connect.Enabled = !owned && !external;
         disconnect.Enabled = owned || external;
         trayConnect.Enabled = connect.Enabled;
@@ -660,15 +727,10 @@ internal sealed class ConnectionWindow : Form
             return;
         }
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-        var start = new ProcessStartInfo(powershell, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"");
-        start.WorkingDirectory = baseDir;
-        start.UseShellExecute = false;
-        start.CreateNoWindow = true;
-        start.RedirectStandardOutput = true;
-        start.RedirectStandardError = true;
+        var start = TunnelStartInfo(powershell, script, baseDir);
         tunnel = new Process { StartInfo = start, EnableRaisingEvents = true };
         tunnel.OutputDataReceived += delegate { };
-        tunnel.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!String.IsNullOrWhiteSpace(e.Data)) lastError = e.Data; };
+        tunnel.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { var text = TunnelErrorText(e.Data); if (text != null) lastError = text; };
         tunnel.Exited += delegate { if (!closing && IsHandleCreated) BeginInvoke(new Action(async delegate { await RefreshStatus(); })); };
         try
         {
@@ -690,28 +752,18 @@ internal sealed class ConnectionWindow : Form
     private void StopTunnel()
     {
         if (!Owned() && FindTunnelClient() == 0) return;
-        int pid;
-        try { pid = Owned() ? tunnel.Id : FindTunnelClient(); }
-        catch (Exception e) { lastError = "연결 프로세스 확인 실패: " + e.Message; ShowStatus(Ready()); return; }
-        if (pid == 0)
-        {
-            lastError = "이 PC의 Secure Tunnel 프로세스를 찾지 못했습니다.";
-            ShowStatus(Ready());
-            return;
-        }
-        var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe"), "/PID " + pid + " /T /F");
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        var script = Path.Combine(baseDir, "secure-tunnel", "stop-running.ps1");
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var start = new ProcessStartInfo(powershell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\" -AppDir \"" + baseDir + "\" -PreserveApp");
         start.UseShellExecute = false;
         start.CreateNoWindow = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         try
         {
-            using (var killer = Process.Start(start))
-            {
-                killer.StandardOutput.ReadToEnd();
-                var error = killer.StandardError.ReadToEnd();
-                if (!killer.WaitForExit(5000) || killer.ExitCode != 0) throw new InvalidOperationException(error.Length == 0 ? "터널 프로세스가 종료되지 않았습니다." : error);
-            }
+            var result = CapturedProcess.Run(start, 30000);
+            if (result.TimedOut || result.ExitCode != 0) throw new InvalidOperationException("터널 프로세스가 종료되지 않았습니다.");
             if (tunnel != null && !tunnel.WaitForExit(3000)) throw new InvalidOperationException("터널 실행 스크립트가 종료되지 않았습니다.");
             if (Ready()) throw new InvalidOperationException("터널이 아직 응답 중입니다.");
             lastError = "";
@@ -751,13 +803,8 @@ internal sealed class ConnectionWindow : Form
             var url = await Task.Run(() =>
             {
                 var start = new ProcessStartInfo(node, "\"" + cli + "\" admin --print") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                using (var process = Process.Start(start))
-                {
-                    var output = process.StandardOutput.ReadToEnd().Trim();
-                    process.StandardError.ReadToEnd();
-                    if (!process.WaitForExit(5000) || process.ExitCode != 0) return "";
-                    return output;
-                }
+                var result = CapturedProcess.Run(start, 5000);
+                return result.TimedOut || result.ExitCode != 0 ? "" : result.Output.Trim();
             });
             Uri target;
             if (!Uri.TryCreate(url, UriKind.Absolute, out target) || target.Scheme != "http" || target.Host != "127.0.0.1" || target.AbsolutePath != "/launch")

@@ -191,9 +191,20 @@ export class FileService {
       const kept = lines.slice(start - 1, end);
       let size = 0;
       let n = 0;
-      while (n < kept.length && size + (kept[n]?.length ?? 0) + 1 <= MAX_READ_CHARS) size += (kept[n++]?.length ?? 0) + 1;
+      while (n < kept.length) {
+        const nextSize = size + (n ? 1 : 0) + (kept[n]?.length ?? 0);
+        if (nextSize > MAX_READ_CHARS) break;
+        size = nextSize;
+        n++;
+      }
       end = start + Math.max(n, 1) - 1;
-      content = lines.slice(start - 1, end).join("\n");
+      if (n) content = kept.slice(0, n).join("\n");
+      else {
+        let limit = MAX_READ_CHARS;
+        const last = content.charCodeAt(limit - 1);
+        if (last >= 0xd800 && last <= 0xdbff) limit--;
+        content = content.slice(0, limit);
+      }
       truncated = true;
     }
     return {

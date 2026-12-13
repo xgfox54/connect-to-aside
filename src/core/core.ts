@@ -16,6 +16,7 @@ import { BridgeError, errorInfo, KeyedMutex, newId, nowIso, sha256, stableString
 import { BrowserRequests } from "./browserRequests.js";
 import { WorkflowRunner } from "../workflows/runner.js";
 import { commandEnvironment } from "../commands/environment.js";
+import { UpdateAdmission } from "../update/admission.js";
 
 import { VERSION } from "./version.js";
 export { VERSION } from "./version.js";
@@ -99,6 +100,7 @@ export class Core {
   readonly startedAt = nowIso();
   readonly browserRequests = new BrowserRequests(this.startedAt);
   readonly workflows = new WorkflowRunner(this);
+  readonly updateAdmission = new UpdateAdmission(() => this.runner.list().some(job => job.status === "running") || this.approvals.list().some(approval => approval.status === "pending") || this.workflows.runningCount() > 0);
   private probing: Promise<void> | null = null;
   private probe: { status: "never" | "running" | "succeeded" | "failed"; startedAt: string | null; completedAt: string | null; error: ReturnType<typeof errorInfo> | null; scope: "allowed_tab_list"; visibleTabs: number | null } =
     { status: "never", startedAt: null, completedAt: null, error: null, scope: "allowed_tab_list", visibleTabs: null };
@@ -122,9 +124,19 @@ export class Core {
   }
 
   /** Serialize writes per physical project root (two projects may share a folder), always locking in the same order. */
-  private withLocks<T>(projects: Project[], fn: () => Promise<T>): Promise<T> {
+  private withLocks<T>(projects: Project[], fn: (current: (project: Project) => Project) => Promise<T>): Promise<T> {
     const keys = [...new Set(projects.map((p) => p.root.toLowerCase()))].sort();
-    const nest = (i: number): Promise<T> => (i >= keys.length ? fn() : this.writeLocks.run(keys[i] as string, () => nest(i + 1)));
+    const current = (project: Project): Project => {
+      this.requireChangesAllowed();
+      const latest = this.project(project.id);
+      if (latest.root.toLowerCase() !== project.root.toLowerCase()) throw new BridgeError("PROJECT_CHANGED", "project root changed while waiting; submit a new request");
+      return latest;
+    };
+    const run = (): Promise<T> => {
+      projects.forEach(current);
+      return fn(current);
+    };
+    const nest = (i: number): Promise<T> => (i >= keys.length ? run() : this.writeLocks.run(keys[i] as string, () => nest(i + 1)));
     return nest(0);
   }
 
@@ -210,6 +222,7 @@ export class Core {
   }
 
   private requireChangesAllowed(): void {
+    this.updateAdmission.assertAvailable();
     if (!this.config.get().connectionEnabled) throw new BridgeError("CONNECTION_DISABLED", "the bridge connection is disabled from the local admin window");
     if (this.emergencyStop) throw new BridgeError("EMERGENCY_STOP", "all new changes are paused from the local admin window");
   }
@@ -233,6 +246,7 @@ export class Core {
       pendingApprovals: this.approvals.list().filter((a) => a.status === "pending").length,
       workflows: this.workflows.recent(),
       runningWorkflows: this.workflows.runningCount(),
+      updatePreparing: this.updateAdmission.reserved,
       tools: this.toolManifest
         ? {
             serverRegistered: this.toolManifest.registered,
@@ -267,7 +281,7 @@ export class Core {
   fileCreate(a: { projectId: string; path: string; content: string; eol?: "lf" | "crlf" | undefined; bom?: boolean | undefined; clientRequestId: string }): Promise<ToolOutcome> {
     return this.mutate("file_create", a.projectId, a.clientRequestId, { path: a.path, content: sha256(a.content), eol: a.eol, bom: a.bom }, async () => {
       const project = this.project(a.projectId);
-      const data = await this.withLocks([project], () => this.files.create(project, a.path, a.content, { eol: a.eol, bom: a.bom }));
+      const data = await this.withLocks([project], current => this.files.create(current(project), a.path, a.content, { eol: a.eol, bom: a.bom }));
       return { status: "succeeded", effect: "applied", data, undo: [{ kind: "created", projectId: project.id, path: data.path, fingerprint: data.sha256 }] };
     });
   }
@@ -275,7 +289,7 @@ export class Core {
   filePatch(a: { projectId: string; path: string; expectedSha256: string; edits?: FileEdit[] | undefined; newContent?: string | undefined; clientRequestId: string }): Promise<ToolOutcome> {
     return this.mutate("file_patch", a.projectId, a.clientRequestId, { path: a.path, expectedSha256: a.expectedSha256, change: sha256(stableStringify({ edits: a.edits, newContent: a.newContent })) }, async (opId) => {
       const project = this.project(a.projectId);
-      const data = await this.withLocks([project], () => this.files.patch(project, a.path, a.expectedSha256, { edits: a.edits, newContent: a.newContent }, opId));
+      const data = await this.withLocks([project], current => this.files.patch(current(project), a.path, a.expectedSha256, { edits: a.edits, newContent: a.newContent }, opId));
       return { status: "succeeded", effect: data.changed ? "applied" : "none", data, undo: patchUndo(project.id, data) };
     });
   }
@@ -491,9 +505,12 @@ export class Core {
     }
   }
 
-  private async assertTabVisible(targetId: string): Promise<void> {
-    const tabs = (await this.browserTabs()).tabs as { targetId: string }[];
-    if (!tabs.some((t) => t.targetId === targetId)) throw new BridgeError("TAB_NOT_ALLOWED", "tab not found or outside the allowed origins");
+  private async assertTabVisible(targetId: string): Promise<string> {
+    const tabs = (await this.browserTabs()).tabs as { targetId: string; url: string }[];
+    const tab = tabs.find(t => t.targetId === targetId);
+    if (!tab) throw new BridgeError("TAB_NOT_ALLOWED", "tab not found or outside the allowed origins");
+    checkUrl(tab.url, this.policy());
+    return tab.url;
   }
 
   private snapshotResult(v: { targetId: string; url: string; title: string; tree: string; epoch?: number | null | undefined }): Record<string, unknown> {
@@ -512,8 +529,10 @@ export class Core {
     }
     this.requireBrowser("observe");
     if (!a.targetId) throw new BridgeError("TARGET_REQUIRED", "give targetId (from browser_tabs) or url to open");
-    await this.assertTabVisible(a.targetId);
-    const { value } = await this.aside.json("connect-to-aside: observe", templates.observe({ targetId: a.targetId, interactive: a.interactive ?? true, selector: a.selector }), { schema: snapshotSchema, beforeCall: () => this.requireBrowser("observe") });
+    const expectUrl = await this.assertTabVisible(a.targetId);
+    const { value } = await this.aside.json("connect-to-aside: observe", templates.observe({ targetId: a.targetId, expectUrl, interactive: a.interactive ?? true, selector: a.selector }), { schema: snapshotSchema, beforeCall: () => { this.requireBrowser("observe"); checkUrl(expectUrl, this.policy()); } });
+    this.requireBrowser("observe");
+    this.assertLanded(value.url);
     return this.snapshotResult(value);
   }
 
@@ -538,7 +557,10 @@ export class Core {
     checkUrl(snap.url, this.policy());
     const args = a.action === "navigate" ? { ...a, value: checkUrl(a.value ?? "", this.policy()).href } : a;
     this.markBrowserDispatch(operationId, a.targetId);
-    const { value } = await this.aside.json(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }), { schema: actSchema, generation: snap.generation, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy()); } });
+    const { value } = await this.aside.json(`connect-to-aside: ${a.action}`, templates.act({ targetId: args.targetId, expectUrl: snap.url, expectEpoch: snap.epoch, action: args.action, ref: args.ref, selector: args.selector, value: args.value }), { schema: actSchema, generation: snap.generation, beforeCall: () => {
+      this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(snap.url, this.policy());
+      if (args.action === "navigate") checkUrl(args.value ?? "", this.policy());
+    } });
     if ("closed" in value) {
       this.aside.snapshots.delete(a.targetId);
       return { closed: true };
@@ -597,8 +619,10 @@ export class Core {
     const started = Date.now();
     try {
       this.requireBrowser("observe");
-      await this.assertTabVisible(a.targetId);
-      const { value, images } = await this.aside.json("connect-to-aside: screenshot", templates.screenshot({ targetId: a.targetId, fullPage: a.fullPage ?? false }), { schema: screenshotSchema, requireImage: true, beforeCall: () => this.requireBrowser("observe") });
+      const expectUrl = await this.assertTabVisible(a.targetId);
+      const { value, images } = await this.aside.json("connect-to-aside: screenshot", templates.screenshot({ targetId: a.targetId, expectUrl, fullPage: a.fullPage ?? false }), { schema: screenshotSchema, requireImage: true, beforeCall: () => { this.requireBrowser("observe"); checkUrl(expectUrl, this.policy()); } });
+      this.requireBrowser("observe");
+      this.assertLanded(value.url);
       const img = images[0];
       if (!img) throw new BridgeError("BROWSER_NO_IMAGE", "Aside returned no image");
       const artifactId = newId("art");
@@ -677,11 +701,20 @@ export class Core {
     return this.mutate("browser_download", a.projectId, clientRequestId, req, async () => {
       this.requireBrowser("control");
       const project = this.project(req.projectId);
+      this.files.assertWritable(project, req.saveAs);
       await this.files.resolve(project, req.saveAs);
-      await this.assertTabVisible(req.targetId);
+      const expectUrl = await this.assertTabVisible(req.targetId);
       // iron-laws: ignore[IL-502] saveAs was checked by files.resolve above; the download template only allows the tab's own origin and blocks redirects
-      const { value } = await this.aside.json("connect-to-aside: download", templates.download({ targetId: req.targetId, url: req.url, maxBytes: 25 * 1024 * 1024 }), { schema: downloadSchema, beforeCall: () => { this.requireChangesAllowed(); this.requireBrowser("control"); } });
-      const saved = await this.writeLocks.run(project.id, () => this.files.createBytes(project, req.saveAs, Buffer.from(value.base64, "base64")));
+      const { value } = await this.aside.json("connect-to-aside: download", templates.download({ targetId: req.targetId, expectUrl, url: req.url, maxBytes: 25 * 1024 * 1024 }), { schema: downloadSchema, beforeCall: () => {
+        this.requireChangesAllowed(); this.requireBrowser("control"); checkUrl(expectUrl, this.policy());
+        this.files.assertWritable(this.project(req.projectId), req.saveAs);
+      } });
+      const saved = await this.withLocks([project], current => {
+        this.requireBrowser("control");
+        checkUrl(expectUrl, this.policy());
+        this.assertLanded(value.url);
+        return this.files.createBytes(current(project), req.saveAs, Buffer.from(value.base64, "base64"));
+      });
       return { status: "succeeded", effect: "applied", data: { source: value.url, contentType: value.contentType, ...saved, note: "archives are not extracted or executed" } };
     });
   }
@@ -699,7 +732,7 @@ export class Core {
   fileWriteBytes(a: { projectId: string; path: string; contentBase64: string; mode: "create" | "overwrite" | "append"; expectedSha256?: string | undefined; clientRequestId: string }): Promise<ToolOutcome> {
     return this.mutate("file_write_bytes", a.projectId, a.clientRequestId, { path: a.path, mode: a.mode, expectedSha256: a.expectedSha256, content: sha256(a.contentBase64) }, async (opId) => {
       const project = this.project(a.projectId);
-      const r = await this.withLocks([project], () => this.fileOps.writeBytes(project, a.path, a.contentBase64, a.mode, a.expectedSha256, opId));
+      const r = await this.withLocks([project], current => this.fileOps.writeBytes(current(project), a.path, a.contentBase64, a.mode, a.expectedSha256, opId));
       return { status: "succeeded", effect: "applied", data: r.data, undo: r.undo };
     });
   }
@@ -707,7 +740,7 @@ export class Core {
   fileMkdir(a: { projectId: string; path: string; clientRequestId: string }): Promise<ToolOutcome> {
     return this.mutate("file_mkdir", a.projectId, a.clientRequestId, { path: a.path }, async () => {
       const project = this.project(a.projectId);
-      const r = await this.withLocks([project], () => this.fileOps.mkdir(project, a.path));
+      const r = await this.withLocks([project], current => this.fileOps.mkdir(current(project), a.path));
       return { status: "succeeded", effect: r.undo.length ? "applied" : "none", data: r.data, undo: r.undo };
     });
   }
@@ -716,7 +749,7 @@ export class Core {
     return this.mutate("file_" + kind, a.projectId, a.clientRequestId, { from: a.from, to: a.to, toProjectId: a.toProjectId }, async () => {
       const src = this.project(a.projectId);
       const dst = this.project(a.toProjectId ?? a.projectId);
-      const r = await this.withLocks([src, dst], () => (kind === "copy" ? this.fileOps.copy(src, a.from, dst, a.to) : this.fileOps.move(src, a.from, dst, a.to)));
+      const r = await this.withLocks([src, dst], current => (kind === "copy" ? this.fileOps.copy(current(src), a.from, current(dst), a.to) : this.fileOps.move(current(src), a.from, current(dst), a.to)));
       return { status: "succeeded", effect: "applied", data: r.data, undo: r.undo };
     });
   }
@@ -733,7 +766,7 @@ export class Core {
         const scope = { projectId: project.id, paths: plan.view.map((v) => v.path), recursive: req.recursive, totals: plan.totals };
         return this.requestApproval("file_delete_permanent", opId, project.id, scope, { projectId: project.id, ...req }, { delete: plan.view, totals: plan.totals, permanent: true });
       }
-      const r = await this.withLocks([project], () => this.fileOps.delete(project, req.paths, { recursive: req.recursive, permanent: false }, opId));
+      const r = await this.withLocks([project], current => this.fileOps.delete(current(project), req.paths, { recursive: req.recursive, permanent: false }, opId));
       return { status: "succeeded", effect: "applied", data: { ...r.data, targets: plan.view }, undo: r.undo };
     });
   }
@@ -741,11 +774,11 @@ export class Core {
   private async runPermanentDelete(a: ApprovalRecord): Promise<Record<string, unknown>> {
     const p = a.payload as { projectId: string; paths: string[]; recursive: boolean };
     const project = this.project(p.projectId);
-    return this.withLocks([project], async () => {
-      const plan = await this.fileOps.planDelete(project, p.paths, p.recursive);
+    return this.withLocks([project], async current => {
+      const plan = await this.fileOps.planDelete(current(project), p.paths, p.recursive);
       this.requireChangesAllowed();
       this.approvals.verify(a.id, scopeHash("file_delete_permanent", { projectId: project.id, paths: plan.view.map((v) => v.path), recursive: p.recursive, totals: plan.totals }));
-      return (await this.fileOps.delete(project, p.paths, { recursive: p.recursive, permanent: true }, a.operationId)).data;
+      return (await this.fileOps.delete(current(project), p.paths, { recursive: p.recursive, permanent: true }, a.operationId)).data;
     });
   }
 
@@ -801,18 +834,19 @@ export class Core {
       const project = this.project(a.projectId);
       if (!a.operations.length || a.operations.length > 50) throw new BridgeError("APPLY_INVALID", "give 1 to 50 operations");
       const involved = [project, ...a.operations.flatMap((o) => ("toProjectId" in o && o.toProjectId ? [this.project(o.toProjectId)] : []))];
-      return this.withLocks(involved, async () => {
+      return this.withLocks(involved, async current => {
         for (const [i, o] of a.operations.entries()) {
           const check = o.op === "patch" ? { path: o.path, expected: o.expectedSha256 } : o.op === "write_bytes" && o.mode !== "create" && o.expectedSha256 ? { path: o.path, expected: o.expectedSha256 } : null;
           if (!check) continue;
-          const st = await this.fileOps.stat(project, check.path, { hash: true });
+          const st = await this.fileOps.stat(current(project), check.path, { hash: true });
           if (st.sha256 !== check.expected.toLowerCase()) throw new BridgeError("HASH_MISMATCH", "operations[" + i + "] (" + check.path + ") changed since it was read; nothing was applied", { index: i, currentSha256: st.sha256 ?? null });
         }
         const undo: UndoRecord[] = [];
         const results: Record<string, unknown>[] = [];
         for (const [i, o] of a.operations.entries()) {
           try {
-            const r = await this.applyOne(project, o, opId + "/" + i);
+            involved.forEach(current);
+            const r = await this.applyOne(current(project), o, opId + "/" + i);
             undo.push(...r.undo);
             results.push({ index: i, op: o.op, status: "applied", ...r.data });
           } catch (err) {

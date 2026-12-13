@@ -143,10 +143,19 @@ export class AdminServer {
       })),
     );
     api.get("/browser/profiles", wrap(() => browserProfiles(this.core)));
+    api.post("/update/prepare", wrap(req => {
+      const { ownerPid } = z.object({ ownerPid: z.number().int().positive() }).strict().parse(req.body);
+      return { prepared: this.core.updateAdmission.prepare(ownerPid) };
+    }));
+    api.post("/update/release", wrap(req => {
+      const { ownerPid } = z.object({ ownerPid: z.number().int().positive() }).strict().parse(req.body);
+      this.core.updateAdmission.release(ownerPid);
+      return { released: true };
+    }));
     api.post("/browser/profile", wrap((req) => selectBrowserProfile(this.core, req.body)));
     api.post("/browser/probe", wrap(async (req) => {
       z.object({}).strict().parse(req.body);
-      return await this.core.browserStatus(true);
+      return await this.core.updateAdmission.run(() => this.core.browserStatus(true));
     }));
     api.post("/startup", wrap((req) => {
       const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);

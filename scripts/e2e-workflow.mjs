@@ -66,8 +66,9 @@ try {
     check('partial browser batch stops following file change', task?.status === 'failed' && task.steps[0].errorCode === 'WORKFLOW_PAGE_CHANGED' && !existsSync(join(ws, 'never.txt')));
     tab = task?.steps[0].result ?? tab;
   }
-  mkdirSync('docs/evidence/workflow-2026-11-08', { recursive: true });
-  writeFileSync('docs/evidence/workflow-2026-11-08/e2e.json', JSON.stringify({ results: evidence, singleCall }, null, 2));
+  const evidenceDir = process.env.CTA_EVIDENCE_DIR ?? 'docs/evidence/workflow-2026-11-08';
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(join(evidenceDir, 'e2e.json'), JSON.stringify({ results: evidence, singleCall }, null, 2));
   if (evidence.some((item) => !item.pass)) process.exitCode = 1;
 } catch {
   console.log('FAIL workflow runtime check; response bodies omitted');

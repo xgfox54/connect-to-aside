@@ -8,10 +8,11 @@ import { defaultConfig } from "../../src/core/config.js";
 
 const adapters: AsideAdapter[] = [];
 const servers: Server[] = [];
-function fixture(onCall: (title: string) => Promise<void> = async () => undefined) {
+function fixture(onCall: (title: string) => Promise<void> = async () => undefined, onList: () => Promise<void> = async () => undefined) {
   const config = defaultConfig();
   const install = { version: "1.0.0" };
   const dispatched: string[] = [];
+  const clients: Client[] = [];
   const adapter = new AsideAdapter(() => config, {
     fs: { exists: () => true, readlink: () => `C:\\Aside\\CLI\\versions\\win-x64\\${install.version}`, list: () => [] },
     create: (cli, args) => {
@@ -19,9 +20,9 @@ function fixture(onCall: (title: string) => Promise<void> = async () => undefine
       const host = args[args.indexOf("--host") + 1] === "local" ? "local" : "saved-remote-host";
       const [transport, peer] = InMemoryTransport.createLinkedPair();
       const server = new Server({ name: "fixture", version }, { capabilities: { tools: {} } });
-      server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: "repl", inputSchema: {
+      server.setRequestHandler(ListToolsRequestSchema, async () => { await onList(); return ({ tools: [{ name: "repl", inputSchema: {
         type: "object", properties: { title: { type: "string" }, code: { type: "string" } }, required: ["title", "code"],
-      } }] }));
+      } }] }); });
       server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const title = String(request.params.arguments?.title);
         dispatched.push(title);
@@ -30,11 +31,13 @@ function fixture(onCall: (title: string) => Promise<void> = async () => undefine
       });
       void server.connect(peer);
       servers.push(server);
-      return { client: new Client({ name: "lifecycle-test", version: "1" }), transport };
+      const client = new Client({ name: "lifecycle-test", version: "1" });
+      clients.push(client);
+      return { client, transport };
     },
   });
   adapters.push(adapter);
-  return { adapter, install, config, dispatched };
+  return { adapter, install, config, dispatched, clients };
 }
 afterEach(async () => {
   await Promise.all(adapters.splice(0).map((adapter) => adapter.close()));
@@ -43,6 +46,50 @@ afterEach(async () => {
 });
 
 describe("Aside CLI update lifecycle", () => {
+  it("does not reconnect a replaced client when close occurs during its shutdown", async () => {
+    const { adapter, install, dispatched, clients } = fixture();
+    await adapter.repl("first", "fixed");
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const previous = clients[0]!;
+    const originalClose = previous.close.bind(previous);
+    vi.spyOn(previous, "close").mockImplementation(async () => {
+      entered.resolve(); await release.promise; await originalClose();
+    });
+    install.version = "2.0.0";
+    const replacing = adapter.repl("replacing", "fixed").then(() => "sent", () => "rejected");
+    await entered.promise;
+    await adapter.close();
+    release.resolve();
+    expect(await replacing).toBe("rejected");
+    expect(clients).toHaveLength(1);
+    expect(adapter.state.state).toBe("not_started");
+    expect(dispatched).toEqual(["first"]);
+    await adapter.repl("fresh", "fixed");
+    expect(clients).toHaveLength(2);
+    expect(dispatched).toEqual(["first", "fresh"]);
+  });
+  it("invalidates pending connection and queued requests on close, then reconnects", async () => {
+    const entered = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    let lists = 0;
+    const { adapter, dispatched, clients } = fixture(undefined, async () => {
+      if (++lists === 1) { entered.resolve(); await finish.promise; }
+    });
+    const pending = adapter.repl("pending", "fixed").then(() => "sent", () => "rejected");
+    await entered.promise;
+    const queued = adapter.repl("queued", "fixed").then(() => "sent", () => "rejected");
+    await adapter.close();
+    const fresh = adapter.repl("fresh", "fixed").then(() => "sent", () => "rejected");
+    finish.resolve();
+    expect(await pending).toBe("rejected");
+    expect(await queued).toBe("rejected");
+    expect(await fresh).toBe("sent");
+    expect(dispatched).toEqual(["fresh"]);
+    expect(lists).toBe(2);
+    expect(clients[0]?.transport).toBeUndefined();
+    expect(clients[1]?.transport).toBeDefined();
+  });
   it("uses the installed CLI on the next request and reports pending replacement without connecting", async () => {
     const { adapter, install, dispatched } = fixture();
     expect((await adapter.repl("first", "fixed")).texts).toEqual(["local:1.0.0"]);

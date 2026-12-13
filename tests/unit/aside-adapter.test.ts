@@ -7,6 +7,47 @@ import { AsideAdapter } from "../../src/adapters/aside/adapter.js";
 import { tabsSchema, snapshotSchema, actSchema, batchSchema, downloadSchema, screenshotSchema } from "../../src/adapters/aside/result-schemas.js";
 import { defaultConfig } from "../../src/core/config.js";
 import { BridgeError, sha256, stableStringify } from "../../src/core/util.js";
+import { templates } from "../../src/adapters/aside/templates.js";
+
+describe("read template boundaries", () => {
+  async function run(kind: "observe" | "screenshot" | "download", options: { changingSize?: boolean; initialUrl?: string; changeDuringRead?: boolean } = {}) {
+    let url = options.initialUrl ?? "https://fixture.test/";
+    let tick = 0;
+    const output = vi.fn();
+    const capture = vi.fn(async () => { if (options.changeDuringRead) url = "https://changed.test/"; return "image"; });
+    const show = vi.fn(async (_method: string, tab: { targetId: string }) => ({ created: false, targetId: tab.targetId }));
+    const pg = { targetId: "tab", url: () => url, title: async () => "fixture", ensureAccess: async () => undefined,
+      _sendToTarget: show, evaluate: async () => options.changingSize ? String(tick++) : "100x100", screenshot: capture };
+    const read = vi.fn(async () => { if (options.changeDuringRead) url = "https://changed.test/"; return { tree: "fixture" }; });
+    const fetcher = vi.fn(async () => { if (options.changeDuringRead) url = "https://changed.test/"; return new Response("fixture"); });
+    const code = templates[kind]({ targetId: "tab", interactive: true, fullPage: false, url: "/file", maxBytes: 100, expectUrl: "https://fixture.test/" } as never);
+    const execute = new Function("page", "attachBrowserTab", "snapshot", "listBrowserTabs", "sleep", "display", "console", "fetch", "Buffer", "Date", `return (async () => { ${code} })()`);
+    let clock = 0;
+    const result = execute(pg, async () => undefined, read, async () => [{ active: true, targetId: "previous", url: "https://fixture.test/previous" }], async (ms: number) => { clock += ms; }, output, { log: output }, fetcher, Buffer, { now: () => clock });
+    return { result, capture, show, read, fetcher, output };
+  }
+  it("refuses capture when viewport never stays stable and restores previous tab", async () => {
+    const r = await run("screenshot", { changingSize: true });
+    await expect(r.result).rejects.toThrow("CTA_UNSTABLE");
+    expect(r.capture).not.toHaveBeenCalled();
+    expect(r.show).toHaveBeenLastCalledWith("Aside.controlTab", expect.objectContaining({ targetId: "previous" }), expect.anything());
+  });
+  it("captures a stable viewport and restores previous tab", async () => {
+    const r = await run("screenshot"); await r.result;
+    expect(r.capture).toHaveBeenCalledTimes(1);
+    expect(r.show).toHaveBeenCalledTimes(2);
+  });
+  it.each(["observe", "screenshot", "download"] as const)("blocks changed URL before %s", async (kind) => {
+    const r = await run(kind, { initialUrl: "https://changed.test/" });
+    await expect(r.result).rejects.toThrow("CTA_STALE");
+    expect(r.capture).not.toHaveBeenCalled(); expect(r.read).not.toHaveBeenCalled(); expect(r.fetcher).not.toHaveBeenCalled();
+  });
+  it.each(["observe", "screenshot", "download"] as const)("discards %s result when URL changes during read", async (kind) => {
+    const r = await run(kind, { changeDuringRead: true });
+    await expect(r.result).rejects.toThrow("CTA_STALE");
+    expect(r.output).not.toHaveBeenCalled();
+  });
+});
 
 const schema = { type: "object" as const, properties: { title: { type: "string" }, code: { type: "string" } }, required: ["title", "code"] };
 // Fake CLI folders: the adapter must not look at the real Aside installation during tests.

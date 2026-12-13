@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BridgeError, newId, nowIso } from "../core/util.js";
 
 export type ShellMode = "none" | "powershell" | "cmd";
@@ -24,7 +25,8 @@ class OutputBuffer {
   append(chunk: string): void {
     this.data += chunk;
     if (this.data.length > this.max) {
-      const cut = this.data.length - this.max;
+      let cut = this.data.length - this.max;
+      if (this.splitsPair(cut)) cut++;
       this.data = this.data.slice(cut);
       this.dropped += cut;
     }
@@ -32,10 +34,18 @@ class OutputBuffer {
   get total(): number {
     return this.dropped + this.data.length;
   }
+  private splitsPair(offset: number): boolean {
+    const before = this.data.charCodeAt(offset - 1);
+    const after = this.data.charCodeAt(offset);
+    return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+  }
   read(cursor: number, maxChars: number): { text: string; nextCursor: number; droppedBeforeCursor: boolean; more: boolean } {
-    const from = Math.max(cursor, this.dropped);
-    const text = this.data.slice(from - this.dropped, from - this.dropped + maxChars);
-    const next = from + text.length;
+    let start = Math.max(cursor, this.dropped) - this.dropped;
+    if (this.splitsPair(start)) start--;
+    let end = start + Math.max(2, maxChars);
+    if (this.splitsPair(end)) end--;
+    const text = this.data.slice(start, end);
+    const next = this.dropped + start + text.length;
     return { text, nextCursor: next, droppedBeforeCursor: cursor < this.dropped, more: next < this.total };
   }
 }
@@ -129,7 +139,13 @@ export class CommandRunner {
       cancelRequested: false,
       stdinOpen: !!spec.stdin,
     };
-    const child = spawn(launch.file, launch.args, { cwd: spec.cwdAbs, env: spec.env, windowsHide: true, shell: false, windowsVerbatimArguments: launch.verbatim, stdio: [spec.stdin ? "pipe" : "ignore", "pipe", "pipe"] });
+    const guarded = process.platform === "win32";
+    const guardian = fileURLToPath(new URL("./guardian.js", import.meta.url));
+    const guardianSource = existsSync(guardian) ? guardian : fileURLToPath(new URL("./guardian.ts", import.meta.url));
+    const child = guarded
+      ? spawn(process.execPath, [guardianSource], { cwd: spec.cwdAbs, env: spec.env, windowsHide: true, detached: true, stdio: [spec.stdin ? "pipe" : "ignore", "pipe", "pipe", "ipc"] })
+      : spawn(launch.file, launch.args, { cwd: spec.cwdAbs, env: spec.env, windowsHide: true, shell: false, windowsVerbatimArguments: launch.verbatim, stdio: [spec.stdin ? "pipe" : "ignore", "pipe", "pipe"] });
+    if (guarded) child.send({ file: launch.file, args: launch.args, verbatim: launch.verbatim, stdin: !!spec.stdin }, error => { if (error) child.kill(); });
     job.child = child;
     job.pid = child.pid ?? null;
     child.stdout?.setEncoding("utf8").on("data", (d: string) => job.stdout.append(d));
@@ -282,7 +298,7 @@ export function jobView(job: Job, cursors: { stdoutCursor?: number | undefined; 
     stderrNextCursor: err.nextCursor,
     stderrMore: err.more,
     outputDroppedBeforeCursor: out.droppedBeforeCursor || err.droppedBeforeCursor,
-    cursorUnit: "UTF-16 code units of decoded UTF-8 text (multibyte characters are never split)",
+    cursorUnit: "UTF-16 code units of decoded UTF-8 text; surrogate pairs stay whole, cursors inside a pair restart at its beginning, maxChars is at least 2",
     redactedSecrets: so.count + se.count,
   };
 }

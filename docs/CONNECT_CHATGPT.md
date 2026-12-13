@@ -39,7 +39,7 @@ ChatGPT는 앱의 도구 목록을 저장해 둡니다. 새 버전으로 바꾼 
 
 1. 브리지를 새 버전으로 다시 시작합니다(트레이 **완전히 종료** 후 다시 실행).
 2. ChatGPT 앱 설정에서 Connect to Aside의 도구 목록을 새로고침합니다.
-3. **새 대화**에서 `runtime_status`를 호출해 `version`과 `tools.serverRegistered`(beta.8은 34)를 확인합니다.
+3. **새 대화**에서 `runtime_status`를 호출해 `version`과 `tools.serverRegistered`를 확인합니다. 1.3.0 소스의 등록 도구는 37개입니다.
 4. 같은 새 대화에서 시험용 프로젝트에 `file_create` → `file_patch` → `command_start` → `browser_observe` 순서로 실제 쓰기·실행·브라우저 호출을 확인합니다.
 
 쓰기 도구가 보이지 않으면 대화 모드(개발자 모드 여부), 워크스페이스의 앱 작업 허용 설정, 도구 목록 새로고침 여부를 차례로 확인합니다. 브리지는 대화에 어떤 도구가 보이는지 알 수 없으므로 `clientVisibleTools`를 `unknown`으로 표시합니다. 쓰기 도구를 보이게 하려고 읽기 전용으로 표시하지 않습니다.

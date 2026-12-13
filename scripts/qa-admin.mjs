@@ -22,7 +22,7 @@ await core.fileDelete({ projectId: qaProject.id, paths: ['qa-delete-me.txt'], pe
 core.connection = { mode: 'stdio', publicUrl: null, tunnel: 'QA fixture (no live tunnel)' };
 const admin = new AdminServer(core, new LocalApprovalOAuth(join(base, 'data/oauth.json')), 0);
 await admin.start();
-console.log(admin.launchUrl());
+console.log('http://127.0.0.1:' + admin.port + '/');
 const close = async () => { await core.runner.cancelAll(); await core.aside.close(); await admin.stop(); process.exit(0); };
 process.on('SIGINT', close);
 process.on('SIGTERM', close);

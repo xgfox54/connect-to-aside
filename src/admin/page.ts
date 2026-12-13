@@ -47,7 +47,7 @@ ${WORKFLOWS_HTML}
 <p class="muted" id="startupHelp">체크하면 Windows에 로그인할 때 프로그램이 자동으로 켜집니다. 창은 작업 표시줄 오른쪽 아래 아이콘으로 숨겨지고, ChatGPT 연결을 준비합니다. 이 옵션을 꺼도 지금 실행 중인 프로그램은 종료되지 않습니다.</p></section>
 <section id="panel-update" tabindex="-1" aria-labelledby="h-update"><h2 id="h-update">자동 업데이트</h2>
 <form id="updateForm" class="row"><label><input id="updateEnabled" type="checkbox" disabled> 새 버전이 나오면 자동으로 업데이트</label><button id="updateSave" class="primary" disabled>설정 저장</button><span id="updateState" class="pill">확인 중</span></form>
-<p class="muted">체크하면 프로그램이 켜져 있는 동안 6시간마다 GitLab에 새 버전이 올라왔는지 확인하고, 있으면 받아서 설치합니다. 받은 파일이 손상되거나 바뀌지 않았는지 확인한 뒤에만 설치합니다. ChatGPT가 명령을 실행 중이거나 내 확인을 기다리는 작업이 있으면 끝난 뒤 설치합니다. 설치하는 동안 1분 정도 연결이 끊겼다가 다시 연결되며, 작업 폴더와 연결 설정은 그대로 유지됩니다.</p>
+<p class="muted">체크하면 프로그램이 켜져 있는 동안 6시간마다 GitLab과 GitHub에 새 버전이 올라왔는지 확인하고, 있으면 받아서 설치합니다. 받은 파일이 손상되거나 바뀌지 않았는지 확인한 뒤에만 설치합니다. ChatGPT가 명령을 실행 중이거나 내 확인을 기다리는 작업이 있으면 끝난 뒤 설치합니다. 설치하는 동안 1분 정도 연결이 끊겼다가 다시 연결되며, 작업 폴더와 연결 설정은 그대로 유지됩니다.</p>
 <p class="muted" id="updateInfo"></p></section><p id="mode" class="muted">ChatGPT와 내 PC 연결</p></aside></div></main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -200,7 +200,7 @@ document.addEventListener("change", async (e) => {
 });
 $("startupEnabled").addEventListener("change", () => { startupDirty = true; $("startupState").textContent = "저장을 눌러 적용하세요"; });
 $("updateEnabled").addEventListener("change", () => { updateDirty = true; $("updateState").textContent = "저장을 눌러 적용하세요"; });
-$("updateForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("updateSave").disabled = $("updateEnabled").disabled = true; try { const r = await api("auto-update", "POST", { enabled: $("updateEnabled").checked }); updateDirty = false; say(r.enabled ? "자동 업데이트를 켰습니다. 잠시 뒤 새 버전을 확인합니다." : "자동 업데이트를 껐습니다. 새 버전은 GitLab 릴리스에서 직접 받아 설치하세요."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
+$("updateForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("updateSave").disabled = $("updateEnabled").disabled = true; try { const r = await api("auto-update", "POST", { enabled: $("updateEnabled").checked }); updateDirty = false; say(r.enabled ? "자동 업데이트를 켰습니다. 잠시 뒤 새 버전을 확인합니다." : "자동 업데이트를 껐습니다. 새 버전은 GitLab 또는 GitHub 릴리스에서 직접 받아 설치하세요."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("startupForm").addEventListener("submit", async (e) => { e.preventDefault(); if (busy) return; busy = true; $("startupSave").disabled = $("startupEnabled").disabled = true; try { const r = await api("startup", "POST", { enabled: $("startupEnabled").checked }); startupDirty = false; say(r.enabled ? "Windows에 로그인할 때 자동으로 실행하도록 저장했습니다." : "Windows 자동 실행을 껐습니다. 지금 실행 중인 프로그램은 계속 켜져 있습니다."); } catch (err) { say(err.message, true); } finally { busy = false; refresh(); } });
 $("addForm").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("projects", "POST", { root: $("root").value, name: $("pname").value, preset: $("preset").value }); $("root").value = ""; $("pname").value = ""; say("작업 폴더를 등록했습니다."); } catch (err) { say(err.message, true); } refresh(); });
 function browserEdited() { browserDirty = true; $("browserSaveState").textContent = "저장을 눌러 적용하세요"; }

@@ -19,6 +19,57 @@ beforeAll(() => {
 
 const err = (o: { structured: Record<string, unknown> }) => (o.structured.error as { code: string } | null)?.code;
 
+describe("text read and UTF-8 boundaries", () => {
+  it.each(["a", "é", "한", "😀"])("classifies complete UTF-8 %s and sample boundaries", async (character) => {
+    for (const bom of [false, true]) {
+      for (const prefix of [0, 1, 8189, 8190, 8191]) {
+        const path = "utf8-valid.txt";
+        const body = Buffer.from("x".repeat(prefix) + character + character);
+        writeFileSync(join(ws, path), bom ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body]) : body);
+        expect((await core.fileOps.stat(project, path, {})).contentKind).toBe(bom ? "utf-8-bom" : "utf-8");
+      }
+    }
+  });
+
+  it.each([[0xff], [0xc3], [0xe3, 0x81], [0xf0, 0x9f, 0x98], [0xc0, 0xaf], [0xed, 0xa0, 0x80]])("rejects malformed UTF-8 tail %j", async (...tail) => {
+    for (const prefix of [0, 8, 8192 - tail.length]) {
+      const path = "utf8-invalid.txt";
+      writeFileSync(join(ws, path), Buffer.concat([Buffer.from("a".repeat(prefix)), Buffer.from(tail)]));
+      expect((await core.fileOps.stat(project, path, {})).contentKind).toBe("non-utf8-text");
+    }
+  });
+
+  it("rejects invalid bytes at the sampled tail even when more bytes follow", async () => {
+    writeFileSync(join(ws, "utf8-sample-invalid.txt"), Buffer.concat([Buffer.alloc(8191, 97), Buffer.from([0xff]), Buffer.alloc(8, 97)]));
+    expect((await core.fileOps.stat(project, "utf8-sample-invalid.txt", {})).contentKind).toBe("non-utf8-text");
+  });
+
+  it.each([200000, 200001])("bounds a single line of %i characters", async (length) => {
+    writeFileSync(join(ws, "long-line.txt"), "a".repeat(length));
+    const result = await core.files.read(project, "long-line.txt", {});
+    expect(result.content).toBe("a".repeat(200000));
+    expect(result).toMatchObject({ startLine: 1, endLine: 1, totalLines: 1, truncated: length > 200000 });
+  });
+
+  it("does not split a surrogate pair at the text limit", async () => {
+    writeFileSync(join(ws, "long-unicode.txt"), "a".repeat(199999) + "😀");
+    const result = await core.files.read(project, "long-unicode.txt", {});
+    expect(result.content).toBe("a".repeat(199999));
+    expect(result).toMatchObject({ endLine: 1, truncated: true });
+  });
+
+  it("keeps complete lines and reports the returned range from the requested start", async () => {
+    writeFileSync(join(ws, "long-range.txt"), "skip\n" + "a".repeat(200000) + "\nlast");
+    const result = await core.files.read(project, "long-range.txt", { startLine: 2 });
+    expect(result.content).toBe("a".repeat(200000));
+    expect(result).toMatchObject({ startLine: 2, endLine: 2, totalLines: 3, truncated: true });
+    writeFileSync(join(ws, "whole-lines.txt"), "first\n" + "a".repeat(200001));
+    const whole = await core.files.read(project, "whole-lines.txt", {});
+    expect(whole.content).toBe("first");
+    expect(whole).toMatchObject({ startLine: 1, endLine: 1, truncated: true });
+  });
+});
+
 describe("path boundary", () => {
   it.each([
     ["../escape.txt", "PATH_TRAVERSAL"],
