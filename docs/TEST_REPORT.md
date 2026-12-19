@@ -1,3 +1,17 @@
+# 2026-12-19 1.3.3 browser_layout 추가 검증
+
+스크린샷 없이 화면 배치를 읽는 `browser_layout` 추가. 시험 PC: Windows x64 데스크탑, Aside CLI 2.26.1218.1125, Node v24.22.1.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| 전체 시험·빌드 | pass | TypeScript 빌드, 23개 파일 401/401 통과. 새 시험은 observe 권한 읽기, 권한 꺼짐 시 미전송, `maxElements` 500 제한, 결과 형식 검증, 입력값 미참조 |
+| 실제 Aside 기능 | pass | `scripts/e2e-aside.mjs` 32/32. 새 항목 E26a~E26f: 백그라운드 탭의 버튼 위치·표시·가림 없음, 입력값 미포함, 사용자 활성 탭 유지, 잘못된 선택자 `BROWSER_TARGET`, `tests/fixtures/site/layout.html`의 가림·낮은 명암비·잘린 글자·깨진 이미지·가로 넘침 검출, `inViewportOnly` 필터 |
+| 실제 연속 캡처 | pass | `scripts/e2e-screenshot.mjs` 19/19 |
+| 통합 작업 | pass | `scripts/e2e-workflow.mjs` 7/7 |
+| stdio MCP | pass | `scripts/e2e-stdio.mjs` 12/12. 등록 도구 38개, 쓰기 도구의 읽기 전용 표시 없음 |
+| 의존성 검사 | pass | `npm audit` 0건 |
+| 시험 뒤 탭 상태 | pass | 사용자가 보던 탭이 활성 상태. 시험 탭 잔류 없음 |
+
 # 2026-12-19 1.3.2 Aside CLI 2.26 호환 수정 검증
 
 Aside CLI 2.26.1213 이후 `repl` 입력 형식 차단과 스크린샷 실패 수정. 시험 PC: Windows x64 데스크탑, Aside CLI 2.26.1218.1125, Node v24.22.1.

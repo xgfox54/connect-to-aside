@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3 (2026-12-19)
+
+- 스크린샷 없이 화면 배치를 확인하는 `browser_layout` 도구 추가. 화면·문서 크기, 가로 넘침, 요소별 위치·크기·표시 여부·다른 요소에 가려졌는지·색·명암비를 DOM에서 읽음. 가려짐, 크기 0, 화면 폭 밖, 깨진 이미지, 잘린 글자, 낮은 명암비를 `problems`로 표시. 탭을 앞으로 가져오지 않아 백그라운드 탭에서도 동작하며 Aside 창과 사용자가 보던 탭이 바뀌지 않음. 입력칸 값은 읽지 않음. Aside의 격리된 실행 환경에서 읽어 페이지 스크립트가 결과를 바꿀 수 없음.
+- ChatGPT 안내문에 화면 확인은 `browser_layout`을 먼저 쓰고, 그림·그래프·캔버스처럼 실제 화면이 필요할 때만 `browser_screenshot`을 쓰도록 추가.
+- `browser_screenshot` 설명의 반환 형식 수정. Aside CLI 2.26은 JPEG, 이전 CLI는 화면 PNG.
+- 등록 도구 37개에서 38개로 변경.
+
 ## 1.3.2 (2026-12-19)
 
 - Aside CLI 2.26.1213 이후 버전에서 모든 브라우저 도구가 `BROWSER_BLOCKED`(repl schema is not compatible)로 차단되던 문제 수정. 새 CLI의 `repl` 입력 형식은 `code`에 `minLength: 1`을 지정하고 `title`을 선택 항목으로 변경. 브리지는 `title`·`code`를 빈 값으로 보내지 않으므로 `minLength` 0 또는 1 허용. 2 이상, 소수, 숫자가 아닌 값은 기존처럼 차단. 빈 `title`·`code` 요청은 Aside에 보내기 전에 거부.

@@ -30,6 +30,27 @@ try {
   check("E14", "old snapshotId refused", stale.structured.error?.code === "STALE_SNAPSHOT", stale.structured.error?.code);
   const c = await core.browserAct({ targetId: o.targetId, snapshotId: f.structured.snapshotId, action: "click", ref: btn, effect: "page_state", clientRequestId: "e2e-click-001" });
   check("E13b", "click result visible in fresh snapshot", String(c.structured.tree).includes("입력값: 홍길동"), c.structured.error?.code);
+  // The bridge hides tabs outside the allowed origins, so the active-tab check reads Aside's full tab list.
+  const { templates: tpl } = await import("../dist/adapters/aside/templates.js");
+  const { tabsSchema } = await import("../dist/adapters/aside/result-schemas.js");
+  const activeTab = async () => (await core.aside.json("e2e: tabs", tpl.tabs(), { schema: tabsSchema })).value.find((t) => t.active)?.targetId ?? null;
+  const activeBefore = await activeTab();
+  const lay = await core.browserLayout({ targetId: o.targetId });
+  const okBtn = lay.elements?.find((e) => e.tag === "button" && e.name === "확인");
+  check("E26a", "browser_layout measures the button without a screenshot", !!okBtn && okBtn.visible && okBtn.inViewport && okBtn.coveredBy === null && okBtn.width > 0 && lay.viewport.width > 0, JSON.stringify(okBtn ?? null));
+  check("E26b", "browser_layout never returns form values", !JSON.stringify(lay).includes("홍길동") && lay.untrustedContent === true);
+  const activeAfter = await activeTab();
+  check("E26c", "browser_layout leaves the active tab unchanged", activeBefore !== null && activeBefore === activeAfter && activeAfter !== o.targetId, `${activeBefore} -> ${activeAfter}`);
+  const badSel = await core.browserLayout({ targetId: o.targetId, selector: "button[" }).then(() => null, (e) => e.code ?? String(e));
+  check("E26d", "invalid layout selector is refused", badSel === "BROWSER_TARGET", badSel);
+  const lp = await core.browserObserve({ url: new URL("/layout.html", fixture).href });
+  const ll = await core.browserLayout({ targetId: lp.targetId });
+  const el = (name) => ll.elements.find((e) => e.name === name);
+  const has = (name, problem) => el(name)?.problems.includes(problem) ?? false;
+  check("E26e", "browser_layout reports covered, low-contrast, clipped and broken elements", has("가려진 버튼", "covered") && has("흐린 글자", "low_contrast") && has("아주 긴 버튼 이름이 잘립니다", "clipped_text") && has("없는 그림", "broken_image") && ll.horizontalOverflowPx > 1000, JSON.stringify(ll.elements.map((e) => [e.name, e.problems])));
+  const inView = await core.browserLayout({ targetId: lp.targetId, inViewportOnly: true });
+  check("E26f", "inViewportOnly drops the heading far below the viewport", !!el("아래쪽 제목") && !inView.elements.some((e) => e.name === "아래쪽 제목"), `all=${ll.matched} inView=${inView.matched}`);
+  await core.browserAct({ targetId: lp.targetId, snapshotId: lp.snapshotId, action: "close", effect: "none", clientRequestId: "e2e-layout-close-01" });
   const shot = await core.browserScreenshot({ targetId: o.targetId });
   if (shot.isError) console.log("screenshot error:", JSON.stringify(shot.structured.error));
   // Aside CLI 2.26 returns JPEG even for viewport captures; the MIME type must match the bytes it returned.

@@ -4,7 +4,7 @@
 
 파일 변경, 명령 시작·입력, 브라우저 조작·업로드·다운로드는 `clientRequestId`(8~128자)를 받습니다. 같은 ID·같은 요청은 저장된 결과를 다시 돌려주고(`replayed:true`), 같은 ID·다른 요청은 `IDEMPOTENCY_CONFLICT`입니다. 응답을 놓쳤으면 새 ID로 다시 보내지 말고 `operation_status`를 조회합니다. 새 탭을 여는 `browser_observe`와 취소 도구에는 이 중복 실행 방지 계약이 적용되지 않습니다. 통합 작업의 ID와 조회 규칙은 WORKFLOWS.md 참조.
 
-## 도구 (37개)
+## 도구 (38개)
 
 통합 작업 도구: `workflow_run`, `workflow_status`, `workflow_cancel`. 입력·결과·실패 처리 규칙은 [통합 작업 계약](WORKFLOWS.md) 참조. 기존 도구 34개와 같은 프로젝트 권한 및 로컬 승인 사용.
 
@@ -37,7 +37,8 @@ R=readOnlyHint, D=destructiveHint, I=idempotentHint, O=openWorldHint. 주석은 
 | browser_observe | | | | ✓ | 스냅샷(snapshotId, ref). url을 주면 새 탭을 엶 |
 | browser_act | | ✓ | | ✓ | 한 동작. 최신 snapshotId와 그 ref만 허용 |
 | browser_act_batch | | ✓ | | ✓ | 최대 25단계(click, dblclick, fill, press, select, check, uncheck, hover, wait). 아래 규칙 참조 |
-| browser_screenshot | ✓ | | | ✓ | 이미지(PNG, 아주 긴 전체 페이지는 JPEG)와 artifactId. 대상 탭 표시 후 이전 탭 복원 시도. `restoredPreviousTab`은 성공 true, 실패 false, 복원 대상 없음 null. 크기 변화 시 `BROWSER_UNSTABLE` |
+| browser_layout | ✓ | | | ✓ | 화면 캡처 없이 DOM에서 읽은 배치 정보. 화면·문서 크기, 가로 넘침, 요소별 태그·역할·이름·위치·크기(CSS px, 화면 기준)·화면 안 여부·표시 여부·가린 요소·색·글자 크기·명암비·문제(`zero_size`, `outside_viewport_width`, `broken_image`, `covered`, `clipped_text`, `low_contrast`). 기본 대상은 링크·버튼·입력칸·h1~h3·대화상자·이미지·svg·canvas·video·iframe, `selector`로 변경. `maxElements` 기본 150·최대 500. 입력칸 값은 읽지 않음. 탭을 앞으로 가져오지 않음. 잘못된 선택자는 `BROWSER_TARGET` |
+| browser_screenshot | ✓ | | | ✓ | 이미지(Aside가 반환한 형식 그대로. CLI 2.26은 JPEG, 이전 CLI는 화면 PNG·아주 긴 전체 페이지 JPEG)와 artifactId. 대상 탭 표시 후 이전 탭 복원 시도. `restoredPreviousTab`은 성공 true, 실패 false, 복원 대상 없음 null. 크기 변화 시 `BROWSER_UNSTABLE` |
 | browser_upload | | ✓ | | ✓ | 프로젝트 파일을 file input에 넣음. control 권한에서는 로컬 승인 |
 | browser_download | | | ✓ | ✓ | 같은 출처 URL을 새 프로젝트 파일로 저장(쿠키 미사용, 리다이렉트 거부) |
 | artifact_read | ✓ | | | | 저장된 스크린샷(저장 당시 형식 그대로) |

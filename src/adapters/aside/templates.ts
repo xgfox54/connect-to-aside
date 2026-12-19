@@ -1,4 +1,5 @@
 import { SCREENSHOT_BODY } from "./screenshot.js";
+import { LAYOUT_SELECTOR, layoutInPage } from "./layout.js";
 
 const PRELUDE = 'const out = (v) => console.log("@@CTA@@" + JSON.stringify(v));';
 const URL_GUARD = "const checkUrl = () => { if (A.expectUrl && pg.url() !== A.expectUrl) throw new Error('CTA_STALE: tab URL changed before the read completed'); }; checkUrl();";
@@ -51,6 +52,15 @@ export const templates = {
     ),
   screenshot: (a: { targetId: string; fullPage: boolean; expectUrl?: string | undefined }) =>
     wrap(a, `${ATTACH} ${URL_GUARD} ${SCREENSHOT_BODY}`),
+  /** Element geometry and styles read from the DOM; no capture, so the tab is never shown or brought forward. */
+  layout: (a: { targetId: string; expectUrl?: string | undefined; selector?: string | undefined; inViewportOnly: boolean; maxElements: number }) =>
+    wrap(
+      { ...a, selector: a.selector || LAYOUT_SELECTOR },
+      `${ATTACH} ${URL_GUARD} await pg.ensureAccess("read", pg.url());
+      const layout = await pg.evaluate(${layoutInPage.toString()}, { selector: A.selector, inViewportOnly: A.inViewportOnly, maxElements: A.maxElements }, { world: "isolated" });
+      checkUrl(); const title = await pg.title(); const epoch = await epochOf(); checkUrl();
+      out({ targetId: pg.targetId, url: pg.url(), title, epoch, ...layout });`,
+    ),
   /**
    * Several ChatGPT-chosen steps on one stable document. Before each targeted step the ref must match exactly one
    * element; after each step the batch stops if the URL or document changed, so later refs are never used on a new page.

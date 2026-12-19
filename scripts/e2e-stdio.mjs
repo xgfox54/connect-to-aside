@@ -27,7 +27,7 @@ const client = new Client({ name: "tunnel-like", version: "1" });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "stdio"], env, stderr: "pipe" }));
 check("S1", "initialize over stdio", client.getServerVersion()?.name === "connect-to-aside", client.getServerVersion()?.version);
 const tools = await client.listTools();
-check("S2", "tools/list", tools.tools.length === 37 && ["workflow_run", "workflow_status", "workflow_cancel"].every((name) => tools.tools.some((tool) => tool.name === name)), String(tools.tools.length));
+check("S2", "tools/list", tools.tools.length === 38 && ["workflow_run", "workflow_status", "workflow_cancel", "browser_layout"].every((name) => tools.tools.some((tool) => tool.name === name)), String(tools.tools.length));
 const created = await client.callTool({ name: "file_create", arguments: { projectId, path: "stdio.txt", content: "via stdio\n", clientRequestId: "stdio-000001" } });
 check("S3", "file_create over stdio", created.structuredContent?.status === "succeeded" && readFileSync(join(ws, "stdio.txt"), "utf8") === "via stdio\n");
 const job = await client.callTool({ name: "command_start", arguments: { projectId, argv: ["node", "-e", "console.log(1+1)"], clientRequestId: "stdio-000002" } });

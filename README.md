@@ -11,7 +11,7 @@
 
 ## 빠른 시작
 
-1. `connect-to-aside-setup-1.3.2.exe` 실행
+1. `connect-to-aside-setup-1.3.3.exe` 실행
 2. 설치 화면 안내에 따라 ChatGPT 개발자 모드를 켜고, 화면의 링크로 OpenAI Platform에서 터널과 실행용 API 키를 만든 뒤 Tunnel ID와 키를 입력 (설치 중 자동 설정·점검)
 3. 작업 폴더를 고르고 설치를 마치면 트레이에서 Connect to Aside가 실행됨
 4. 마지막 화면의 링크로 ChatGPT 앱(Plugins)에서 Tunnel 연결 앱을 만들고 새 대화에서 켜기
@@ -61,7 +61,7 @@ Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목
 
 **새 점검 옵션이 ChatGPT에 안 보이면요?** 1.2.2 설치 후 ChatGPT 앱의 도구 목록을 새로고침하고 새 대화에서 사용하세요. 기존 인자 없는 `browser_status`는 그대로 동작합니다.
 
-## ChatGPT에 노출되는 도구 (37개)
+## ChatGPT에 노출되는 도구 (38개)
 
 | 분야 | 도구 |
 |---|---|
@@ -70,7 +70,7 @@ Aside CLI가 새 버전으로 바뀌어도 `repl` 입력 형식에 선택 항목
 | 파일 쓰기 | file_create, file_patch, file_write_bytes, file_mkdir, file_copy, file_move, file_delete, file_restore, file_apply |
 | 명령·프로세스 | command_start, command_status, command_wait, command_input, command_cancel, command_list, process_list |
 | 승인·작업 | approval_status, operation_status |
-| 브라우저 | browser_status, browser_tabs, browser_observe, browser_act, browser_act_batch, browser_screenshot, browser_upload, browser_download |
+| 브라우저 | browser_status, browser_tabs, browser_observe, browser_act, browser_act_batch, browser_layout, browser_screenshot, browser_upload, browser_download |
 | 통합 작업 | workflow_run, workflow_status, workflow_cancel |
 | 산출물 | artifact_read |
 

@@ -251,6 +251,41 @@ describe("screenshot artifacts", () => {
   });
 });
 
+describe("browser layout", () => {
+  const layout = {
+    targetId: page.targetId, url: page.url, title: page.title, epoch: 1,
+    viewport: { width: 1440, height: 900, scrollX: 0, scrollY: 0, documentWidth: 1440, documentHeight: 900, devicePixelRatio: 1 },
+    horizontalOverflowPx: 0,
+    elements: [{ tag: "button", role: null, type: "button", name: "OK", x: 1, y: 2, width: 40, height: 20, inViewport: true, visible: true, coveredBy: null, fontSize: "13px", color: "rgb(0, 0, 0)", background: "rgb(240, 240, 240)", contrast: 18.4, problems: [] }],
+    matched: 1, truncated: false, problemCount: 0,
+  };
+  const tabs = { value: [{ targetId: page.targetId, title: page.title, url: page.url }], images: [] };
+  beforeEach(() => { core.config.update((cfg) => { cfg.browser.access = "observe"; cfg.browser.allowedOrigins = ["https://example.com"]; }); });
+  it("reads layout with observe access, marks names untrusted and clamps maxElements", async () => {
+    vi.mocked(core.aside.json).mockResolvedValueOnce(tabs).mockResolvedValueOnce({ value: layout, images: [] });
+    const out = await core.browserLayout({ targetId: page.targetId, maxElements: 9999 });
+    expect(out).toMatchObject({ targetId: page.targetId, untrustedContent: true, matched: 1 });
+    const code = vi.mocked(core.aside.json).mock.calls[1]?.[1] ?? "";
+    expect(code).toContain('"maxElements":500');
+    expect(code).toContain('world: "isolated"');
+  });
+  it("refuses layout when browser access is off and sends nothing", async () => {
+    core.config.update((cfg) => { cfg.browser.access = "off"; });
+    await expect(core.browserLayout({ targetId: page.targetId })).rejects.toBeInstanceOf(BridgeError);
+    expect(core.aside.json).not.toHaveBeenCalled();
+  });
+  it("rejects a result that does not match the layout fields", async () => {
+    vi.mocked(core.aside.json).mockRestore();
+    vi.spyOn(core.aside, "execute" as never).mockImplementation((async (_r: unknown, parse: (r: { texts: string[]; images: [] }) => unknown) => parse({ texts: ["@@CTA@@" + JSON.stringify({ ...layout, elements: [{ tag: "a" }] })], images: [] })) as never);
+    vi.spyOn(core, "assertTabVisible" as never).mockResolvedValue(page.url as never);
+    await expect(core.browserLayout({ targetId: page.targetId })).rejects.toMatchObject({ code: "BROWSER_INVALID_RESULT" });
+  });
+  it("never reads form values in the page code", async () => {
+    const { layoutInPage } = await import("../../src/adapters/aside/layout.js");
+    expect(layoutInPage.toString()).not.toMatch(/\.value\b/);
+  });
+});
+
 describe("startup approval reconciliation", () => {
   it.each<ApprovalState | "missing">(["expired", "denied", "cancelled", "approved", "missing", "pending"])("reconciles awaiting receipts when the stored approval is %s", async (state) => {
     // Given

@@ -78,7 +78,7 @@ const st = (await call("runtime_status", {})).structuredContent;
 check("E21x", "runtime counters: no Aside agent calls", st.asideAgentCalls === 0 && st.bridgeInferenceBackend === "none");
 const tl = await fetch(mcpUrl, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer " + tok.access_token }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/list" }) }).then((r) => r.json());
 const ro = tl.result.tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
-check("P6", "37 tools; write tools lack readOnlyHint", tl.result.tools.length === 37 && !ro.includes("file_patch") && !ro.includes("command_start") && !ro.includes("browser_act"), "readOnly=" + ro.length);
+check("P6", "38 tools; write tools lack readOnlyHint", tl.result.tools.length === 38 && !ro.includes("file_patch") && !ro.includes("command_start") && !ro.includes("browser_act"), "readOnly=" + ro.length);
 mkdirSync("docs/evidence", { recursive: true });
 writeFileSync("docs/evidence/e2e-public.json", JSON.stringify({ at: new Date().toISOString(), results }, null, 2));
 process.exit(results.every((r) => r.result === "pass") ? 0 : 1);

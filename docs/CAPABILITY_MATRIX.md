@@ -12,7 +12,8 @@
 | Aside 탭 목록 | Aside repl | yes | Aside E2E + 공개 E2E | browser control |
 | 관찰 (접근성 스냅샷) | Aside repl | yes | Aside E2E | browser control |
 | 입력·클릭·이동·닫기 | Aside repl | yes | Aside E2E | browser control |
-| 스크린샷 | Aside repl | yes (bringToFront 필요) | Aside E2E | browser control |
+| 배치 정보 (위치·가림·명암비, 캡처 없음) | Aside repl | yes (1.3.3) | 실제 Aside E2E: 백그라운드 탭, 문제 4종 검출, 입력값 미포함 | browser observe |
+| 스크린샷 | Aside repl | yes (탭 표시 필요) | Aside E2E | browser control |
 | 전송성 동작 승인 | bridge | yes | Aside E2E (거부 경로) | 승인 필요 |
 | 업로드 | Aside repl setInputFiles | yes | 실제 Aside E2E: 승인 후 파일명·내용 확인 | 승인 필요 |
 | 다운로드 (same-origin) | Aside repl fetch | yes | 실제 Aside E2E: 바이트 비교·교차 출처 차단 | browser control + 파일 쓰기 |

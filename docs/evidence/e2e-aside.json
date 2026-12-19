@@ -1,10 +1,10 @@
 {
   "build": {
-    "version": "1.3.1",
-    "sourceSha256": "acd554c550c504bb7e82f7e3cda5c011372f33e0d7e2f29d7df9f605127194ca",
+    "version": "1.3.3",
+    "sourceSha256": "229e4e63b4088368723d1d5842e58abe78b3ebb92c50a73d54424b5009bfefcb",
     "node": "v24.22.1"
   },
-  "at": "2026-12-19T03:38:58.723Z",
+  "at": "2026-12-19T04:12:03.665Z",
   "asideState": {
     "state": "not_started",
     "detail": "browser connection closed",
@@ -28,23 +28,23 @@
       "profile_id",
       "session_title"
     ],
-    "checkedAt": "2026-12-19T03:38:53.643Z",
+    "checkedAt": "2026-12-19T04:11:57.925Z",
     "backend": "aside_repl",
-    "lastSuccessAt": "2026-12-19T03:38:58.667Z",
-    "lastFailureAt": "2026-12-19T03:38:58.452Z",
+    "lastSuccessAt": "2026-12-19T04:12:03.620Z",
+    "lastFailureAt": "2026-12-19T04:12:03.391Z",
     "lastError": {
       "code": "STALE_SNAPSHOT",
       "category": "task",
       "message": "The tab changed; observe it again before retrying.",
       "recovery": "Observe the tab again and check the requested target before retrying.",
-      "at": "2026-12-19T03:38:58.452Z",
+      "at": "2026-12-19T04:12:03.391Z",
       "reason": "stale_snapshot"
     },
     "replStats": {
-      "startedAt": "2026-12-19T03:38:53.405Z",
-      "attempted": 34,
-      "succeeded": 32,
-      "failed": 2,
+      "startedAt": "2026-12-19T04:11:57.685Z",
+      "attempted": 46,
+      "succeeded": 43,
+      "failed": 3,
       "inFlight": 0,
       "diagnostic": {
         "attempted": 0,
@@ -54,13 +54,13 @@
       }
     }
   },
-  "elapsedMs": 5313,
+  "elapsedMs": 5975,
   "results": [
     {
       "id": "E12a",
       "name": "browser_tabs lists real Aside tabs",
       "result": "pass",
-      "detail": "visible=2 hidden=1"
+      "detail": "visible=3 hidden=1"
     },
     {
       "id": "E12b",
@@ -85,10 +85,45 @@
       "result": "pass"
     },
     {
+      "id": "E26a",
+      "name": "browser_layout measures the button without a screenshot",
+      "result": "pass",
+      "detail": "{\"tag\":\"button\",\"role\":null,\"type\":\"button\",\"name\":\"확인\",\"x\":223,\"y\":90,\"width\":41,\"height\":25,\"inViewport\":true,\"visible\":true,\"coveredBy\":null,\"fontSize\":\"13.3333px\",\"color\":\"rgb(0, 0, 0)\",\"background\":\"rgb(240, 240, 240)\",\"contrast\":18.43,\"problems\":[]}"
+    },
+    {
+      "id": "E26b",
+      "name": "browser_layout never returns form values",
+      "result": "pass"
+    },
+    {
+      "id": "E26c",
+      "name": "browser_layout leaves the active tab unchanged",
+      "result": "pass",
+      "detail": "2BFAE9A761CAD2B9C9BC187B4C830357 -> 2BFAE9A761CAD2B9C9BC187B4C830357"
+    },
+    {
+      "id": "E26d",
+      "name": "invalid layout selector is refused",
+      "result": "pass",
+      "detail": "BROWSER_TARGET"
+    },
+    {
+      "id": "E26e",
+      "name": "browser_layout reports covered, low-contrast, clipped and broken elements",
+      "result": "pass",
+      "detail": "[[\"가려진 버튼\",[\"covered\"]],[\"흐린 글자\",[\"low_contrast\"]],[\"아주 긴 버튼 이름이 잘립니다\",[\"clipped_text\"]],[\"없는 그림\",[\"broken_image\"]],[\"아래쪽 제목\",[]]]"
+    },
+    {
+      "id": "E26f",
+      "name": "inViewportOnly drops the heading far below the viewport",
+      "result": "pass",
+      "detail": "all=5 inView=4"
+    },
+    {
       "id": "E12c",
       "name": "screenshot returned as MCP image + artifact",
       "result": "pass",
-      "detail": "art_z7bHupHnfWUx image/jpeg"
+      "detail": "art_II4xoBGjISMV image/jpeg"
     },
     {
       "id": "E12d",
@@ -99,7 +134,7 @@
       "id": "E16",
       "name": "external_submit waits for local approval",
       "result": "pass",
-      "detail": "apr_Bz8-qywv79Dc"
+      "detail": "apr_3KVwpq0flbHT"
     },
     {
       "id": "E16b",
@@ -121,7 +156,7 @@
       "id": "E15b",
       "name": "upload needs approval under control access",
       "result": "pass",
-      "detail": "apr_79BmbWzASN4g"
+      "detail": "apr_LdYxAcbR9dh7"
     },
     {
       "id": "E15c",
@@ -200,7 +235,7 @@
       "id": "E21",
       "name": "no Aside agent (exec) calls; only repl",
       "result": "pass",
-      "detail": "{\"repl\":34}"
+      "detail": "{\"repl\":46}"
     }
   ]
 }
