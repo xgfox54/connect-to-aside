@@ -1,5 +1,23 @@
 # Aside 호환성
 
+## 2026-12-19 1.3.2 업데이트
+
+Windows x64에서 Aside CLI 2.26.1213.1715, 2.26.1215.1717, 2.26.1218.1125 확인. 세 버전의 `repl` 입력 형식은 같음.
+
+| 항목 | 1.26.1126 이전 | 2.26.1213 이후 |
+|---|---|---|
+| 필수 항목 | `title`, `code` | `code` |
+| `code` 제약 | 없음 | `minLength: 1` |
+| 선택 항목 | `profile_id` | `profile_id`, `agent`, `title`, `session_title` |
+| `Aside.controlTab` | 사용 가능 | "Browser protocol methods are private" 오류 |
+| 탭 표시 | `Aside.controlTab` | REPL 전역 함수 `focusTab(page)` |
+| 캡처 형식 | 화면 PNG, 긴 전체 페이지 JPEG | 모두 JPEG(PNG 지정 무시) |
+
+- 브리지 호출은 `{title, code}` 유지. `minLength`는 0 또는 1만 허용하고, 빈 `title`·`code`는 보내기 전에 거부.
+- 스크린샷은 `Aside.controlTab`, `focusTab`, 탭 전환 없는 캡처 순서로 선택. `focusTab` 사용 뒤 이전 탭을 다시 보여 줘야 대상 탭이 Aside의 Agent Tabs 그룹에 남고 `closeTab`으로 닫힘. 이전 탭으로 돌아가지 않은 탭은 `closeTab` 뒤에도 사용자 탭으로 남는 것을 확인함.
+- `focusTab`은 Aside CLI 안내서(`aside guide repl`)의 전역 함수 목록에 없고 REPL 전역 객체에서 확인함. 향후 Aside 변경 시 실제 캡처 시험 필요.
+- CDP 세션의 `Page.captureScreenshot`은 "not available in a CDP session" 오류. `Aside.controlTab`도 CDP 도메인으로 제공되지 않음.
+
 ## 2026-11-08 소스 업데이트
 
 Windows x64에서 Aside Browser 1.0.1022.1, CLI 1.26.1107.24 확인. 실제 CLI의 `repl` 입력 형식은 `{title, code, profile_id?}`이며 브리지의 호출은 `{title, code}` 유지.

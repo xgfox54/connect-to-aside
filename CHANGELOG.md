@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 (2026-12-19)
+
+- Aside CLI 2.26.1213 이후 버전에서 모든 브라우저 도구가 `BROWSER_BLOCKED`(repl schema is not compatible)로 차단되던 문제 수정. 새 CLI의 `repl` 입력 형식은 `code`에 `minLength: 1`을 지정하고 `title`을 선택 항목으로 변경. 브리지는 `title`·`code`를 빈 값으로 보내지 않으므로 `minLength` 0 또는 1 허용. 2 이상, 소수, 숫자가 아닌 값은 기존처럼 차단. 빈 `title`·`code` 요청은 Aside에 보내기 전에 거부.
+- 검증 기준 형식을 Aside CLI 2.26.1218.1125의 `repl` 입력 형식으로 갱신. 2.26.1213.1715·2.26.1215.1717·2.26.1218.1125에서 `verified`, 1.26.1126.1735에서 `compatible` 판정.
+- 스크린샷 수정. 새 CLI가 내부 기능 `Aside.controlTab`을 "Browser protocol methods are private" 오류로 거부해 `browser_screenshot`이 실패. 이 경우 Aside REPL의 `focusTab`으로 대상 탭을 보여 준 뒤 캡처하고, 사용자가 보던 탭을 다시 보여 줌. 이전 CLI는 기존 `Aside.controlTab` 사용. 두 기능이 모두 없으면 탭 전환 없이 캡처.
+- Aside CLI 2.26은 PNG를 지정해도 화면 캡처를 JPEG로 반환. 결과의 `mimeType`과 저장 파일 확장자는 기존처럼 실제 형식을 따름. 실제 Aside 시험의 PNG 고정 조건을 실제 형식 확인으로 변경.
+
 ## 1.3.1 (2026-12-14)
 
 - 자동 업데이트가 공공 GitLab 점검 안내 페이지를 릴리스 정보로 읽어 `Unexpected token '<'` 오류로 실패하던 문제 수정. GitLab과 GitHub(`xgfox54/connect-to-aside`) 릴리스를 함께 조회해 더 높은 버전을 설치. 한쪽이 점검 중이거나 응답하지 않아도 다른 쪽으로 업데이트. 웹 페이지 응답은 "점검 중일 수 있음"으로 기록. GitHub 설치 파일은 같은 저장소의 해당 버전 릴리스 주소만 허용하고, 기존과 같이 서명된 `SHA256SUMS.txt`로 검증.

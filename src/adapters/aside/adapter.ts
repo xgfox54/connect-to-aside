@@ -5,23 +5,26 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { BridgeConfig } from "../../core/config.js";
 import { BridgeError, Mutex, newId, nowIso, sha256, stableStringify } from "../../core/util.js";
 import { resolveAsideCli, type AsideCliLocation, type CliFs } from "./cliPath.js";
-import { checkReplSchema } from "./compat.js";
+import { checkReplSchema, MIN_SENT_LENGTH } from "./compat.js";
 import { bounded, BrowserFailure, counters, parseJson, parseResponse, transportFailure, type BrowserDiagnostic, type CallCounters, type CallOptions } from "./diagnostics.js";
 
 const REPL_TOOL = "repl";
-// The repl input schema of Aside CLI 1.26.1023.1115, the version this release was tested with. Older and newer CLIs
-// are accepted when checkReplSchema finds the same two string fields and no new required field.
+// The repl input schema of Aside CLI 2.26.1218.1125 (same as 2.26.1213.1715 and 2.26.1215.1717), the version this
+// release was tested with. Older and newer CLIs are accepted when checkReplSchema finds the same two string fields,
+// no new required field and no constraint the bridge's calls could fail.
 export const VERIFIED_REPL_SCHEMA_HASH = sha256(stableStringify({
   type: "object",
   properties: {
-    title: { type: "string", description: 'Action title, e.g. "Check page title".' },
-    code: { type: "string", description: "JavaScript to run in Aside Browser." },
+    code: { type: "string", minLength: 1, description: "JS to run in Aside Browser." },
     profile_id: {
-      description: "Browser profile ID from browser_profiles. Omit to reuse the selected profile or --profile default. Changing profiles resets REPL variables and attached tabs.",
+      description: "Profile ID from browser_profiles (omit to keep current). Switching resets REPL variables and tabs.",
       type: "string", minLength: 1,
     },
+    agent: { description: "Your app name (e.g. claude-code, codex, opencode).", type: "string" },
+    title: { description: "Short task title (e.g. 'Settings QA').", type: "string" },
+    session_title: { type: "string" },
   },
-  required: ["title", "code"], $schema: "http://json-schema.org/draft-07/schema#",
+  required: ["code"], $schema: "http://json-schema.org/draft-07/schema#",
 }));
 // Runtime state and counters are mutable observations, never a live health guarantee.
 export interface BrowserRuntimeState {
@@ -176,6 +179,7 @@ export class AsideAdapter {
     let attempted = false;
     let client: Client | undefined;
     try {
+      if (request.title.length < MIN_SENT_LENGTH || request.code.length < MIN_SENT_LENGTH) throw new BrowserFailure("BROWSER_CALL_FAILED", "task", "Browser request has an empty title or code; no browser action was sent.");
       client = await this.ensure(Math.min(timeoutMs, 15_000), lifecycle);
       this.requireLifecycle(lifecycle);
       if (this.clientArgs !== args || args !== JSON.stringify(asideMcpArgs(this.cfg().browser))) throw new BrowserFailure("STALE_SNAPSHOT", "task", "Browser profile changed before dispatch; observe the selected profile again.");

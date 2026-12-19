@@ -1,8 +1,11 @@
 // Decides whether the repl input schema advertised by an Aside CLI still accepts the call this bridge makes.
 // The bridge only ever sends { title, code }. A newer CLI may add optional fields (1.26.1023 added profile_id);
 // those are fine. A new required field, or title/code changing type, would make every call fail, so it blocks.
+// CLI 2.26.1213 and later mark code with minLength 1 and make title optional; both still accept this call.
 
 export const SENT_REPL_FIELDS = ["title", "code"] as const;
+/** The bridge never sends an empty title or code (AsideAdapter refuses them before dispatch). */
+export const MIN_SENT_LENGTH = 1;
 
 export type ReplCompatibility =
   | { ok: true; mode: "verified" | "compatible" | "accepted"; optionalFields: string[] }
@@ -40,7 +43,7 @@ function structuralProblem(schema: unknown): string | null {
     if (property.type !== "string") return `repl '${field}' is no longer a string`;
     if ("enum" in property || "const" in property || "pattern" in property) return `repl '${field}' now restricts its value`;
     if (field === "code" && "maxLength" in property) return "repl now limits the code length";
-    const constraint = Object.keys(property).find((key) => !stringKeywords.has(key) && !(key === "minLength" && property[key] === 0));
+    const constraint = Object.keys(property).find((key) => !stringKeywords.has(key) && !(key === "minLength" && acceptedMinLength(property[key])));
     if (constraint) return `repl '${field}' has an unsupported constraint '${constraint}'`;
   }
   const required = schema.required;
@@ -48,4 +51,9 @@ function structuralProblem(schema: unknown): string | null {
   const extra = required.filter((name) => !(SENT_REPL_FIELDS as readonly string[]).includes(name));
   if (extra.length) return `repl now requires ${extra.join(", ")}`;
   return null;
+}
+
+// A minimum length the bridge always satisfies. Larger minimums could reject fixed templates, so they still block.
+function acceptedMinLength(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MIN_SENT_LENGTH;
 }

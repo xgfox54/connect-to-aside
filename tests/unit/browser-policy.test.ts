@@ -39,13 +39,14 @@ describe("URL network boundaries", () => {
 const servers: Server[] = [];
 
 // Models the Aside behavior behind the timeout: an agent tab that is not shown in its window never yields a frame.
-function screenshotHost(options: { denyRead?: boolean; failCapture?: boolean; createdInstead?: boolean; userTab?: boolean; resizeDuringCapture?: boolean } = {}) {
+function screenshotHost(options: { denyRead?: boolean; failCapture?: boolean; createdInstead?: boolean; userTab?: boolean; resizeDuringCapture?: boolean; privateProtocol?: boolean; noProtocol?: boolean; focusTab?: boolean; focusFails?: boolean } = {}) {
   let shown = options.userTab === false ? "fixture" : "user-tab";
   let captures = 0;
   let width = 1392;
   let panelOpening = false;
   const images: Buffer[] = [];
   const opened: string[] = [];
+  const focused: string[] = [];
   const bytes = Buffer.from("fixture image");
   const page = {
     targetId: "fixture", url: () => "https://fixture.test/", title: async () => "fixture",
@@ -56,6 +57,7 @@ function screenshotHost(options: { denyRead?: boolean; failCapture?: boolean; cr
       return seen;
     },
     _sendToTarget: async (method: string, args: { action?: string; targetId?: string }) => {
+      if (options.privateProtocol) throw new Error("Browser protocol methods are private.");
       if (method !== "Aside.controlTab" || args.action !== "open" || !args.targetId) throw new Error("unexpected CDP command");
       opened.push(args.targetId);
       if (options.createdInstead) return { success: true, action: "open", created: true, targetId: "new-tab" };
@@ -65,25 +67,63 @@ function screenshotHost(options: { denyRead?: boolean; failCapture?: boolean; cr
     },
     screenshot: async (capture: { fullPage: boolean }) => {
       captures++;
-      if (shown !== "fixture") throw new Error("page.screenshot: browser CDP command timed out while capturing viewport screenshot");
+      // Without any way to show the tab the template captures directly; that model lets the capture succeed.
+      const direct = (options.privateProtocol || options.noProtocol) && !options.focusTab;
+      if (shown !== "fixture" && !direct) throw new Error("page.screenshot: browser CDP command timed out while capturing viewport screenshot");
       if (capture.fullPage && (panelOpening || width !== 1392)) throw new Error("full-page capture tiled during the side panel resize");
       if (options.failCapture) throw new Error("capture failed");
       if (options.resizeDuringCapture) width = 1600;
       return bytes;
     },
   };
+  if (options.noProtocol) delete (page as Partial<typeof page>)._sendToTarget;
+  const focusTab = async (target: { targetId: string }) => {
+    focused.push(target.targetId);
+    if (options.focusFails) throw new Error("Could not confirm that the tab and its window are in front.");
+    if (target.targetId === "fixture" && shown !== "fixture") { width = 1912; panelOpening = true; }
+    shown = target.targetId;
+  };
+  let output: unknown;
   const run = async (fullPage = false) => {
     const execution: unknown = runInNewContext(`(async () => { ${templates.screenshot({ targetId: "fixture", fullPage })}; })()`, {
-      attachBrowserTab: async () => undefined, page, sleep: async () => undefined,
+      attachBrowserTab: async (targetId: string) => targetId === "fixture" ? undefined : { targetId }, page, sleep: async () => undefined,
+      ...(options.focusTab ? { focusTab } : {}),
       listBrowserTabs: async () => [{ targetId: "user-tab", url: "https://user.test/", active: shown === "user-tab" }, { targetId: "fixture", url: "https://fixture.test/", active: shown === "fixture" }],
-      display: async (image: Buffer) => { images.push(image); }, console: { log: () => undefined },
+      display: async (image: Buffer) => { images.push(image); }, console: { log: (line: string) => { output = JSON.parse(line.replace("@@CTA@@", "")); } },
     });
     await execution;
   };
-  return { run, images, opened, bytes, shown: () => shown, captures: () => captures, width: () => width };
+  return { run, images, opened, focused, bytes, shown: () => shown, captures: () => captures, width: () => width, output: () => output };
 }
 
 describe("generated screenshot template", () => {
+  it.each([["refuses private protocol methods", { privateProtocol: true, focusTab: true }], ["has no protocol access", { noProtocol: true, focusTab: true }]] as const)(
+    "shows the tab with focusTab and returns to the user's tab when Aside %s (CLI 2.26)", async (_name, options) => {
+      const host = screenshotHost(options);
+      await host.run();
+      await host.run(true);
+      expect(host.images).toEqual([host.bytes, host.bytes]);
+      expect(host.opened).toEqual([]);
+      expect(host.focused).toEqual(["fixture", "user-tab", "fixture", "user-tab"]);
+      expect(host.shown()).toBe("user-tab");
+      expect(host.output()).toMatchObject({ url: "https://fixture.test/", restoredPreviousTab: true });
+    });
+  it("does not capture when focusTab cannot confirm the tab is in front", async () => {
+    const host = screenshotHost({ privateProtocol: true, focusTab: true, focusFails: true });
+    await expect(host.run()).rejects.toThrow("Could not confirm");
+    expect(host.captures()).toBe(0);
+    expect(host.focused).toEqual(["fixture", "user-tab"]);
+  });
+  it.each([["refuses private protocol methods", { privateProtocol: true }], ["has no protocol access", { noProtocol: true }]] as const)(
+    "captures without switching tabs when Aside %s and has no focusTab", async (_name, options) => {
+      const host = screenshotHost(options);
+      await host.run();
+      await host.run(true);
+      expect(host.images).toEqual([host.bytes, host.bytes]);
+      expect(host.opened).toEqual([]);
+      expect(host.shown()).toBe("user-tab");
+      expect(host.output()).toMatchObject({ url: "https://fixture.test/", restoredPreviousTab: null });
+    });
   it("captures a background agent tab repeatedly and returns the window to the user's tab", async () => {
     const host = screenshotHost();
     await host.run();

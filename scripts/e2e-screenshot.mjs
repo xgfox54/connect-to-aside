@@ -40,7 +40,8 @@ const shot = async (label, fullPage) => {
   const png = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
   const jpeg = bytes.subarray(0, 3).toString("hex") === "ffd8ff";
   assert.equal(image?.mimeType, png ? "image/png" : jpeg ? "image/jpeg" : "unknown", "MIME type must match the image bytes");
-  assert(fullPage || png, "viewport captures stay PNG");
+  // Aside CLI 1.26 returned PNG for viewport captures; 2.26 returns JPEG for every capture.
+  assert(png || jpeg, "captures are PNG or JPEG");
   const width = png ? bytes.readUInt32BE(16) : null;
   const height = png ? bytes.readUInt32BE(20) : null;
   const artifact = await call("artifact_read", { artifactId: result.structuredContent.artifactId });
@@ -78,7 +79,7 @@ try {
   }
   assert(topFull.equals(full), "full-page pixels must not depend on the current scroll position");
   mkdirSync(evidenceDir, { recursive: true });
-  writeFileSync(join(evidenceDir, "screenshot-viewport.png"), scrolled);
+  writeFileSync(join(evidenceDir, `screenshot-viewport.${scrolled[0] === 0xff ? "jpg" : "png"}`), scrolled);
   writeFileSync(join(evidenceDir, `screenshot-full-page.${full[0] === 0xff ? "jpg" : "png"}`), full);
 } catch (error) {
   failure = error;

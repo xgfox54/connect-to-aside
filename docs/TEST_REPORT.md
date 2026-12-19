@@ -1,3 +1,18 @@
+# 2026-12-19 1.3.2 Aside CLI 2.26 호환 수정 검증
+
+Aside CLI 2.26.1213 이후 `repl` 입력 형식 차단과 스크린샷 실패 수정. 시험 PC: Windows x64 데스크탑, Aside CLI 2.26.1218.1125, Node v24.22.1.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| 실제 CLI 입력 형식 | pass | 2.26.1213.1715·2.26.1215.1717·2.26.1218.1125는 검증 기준 해시와 일치(`verified`), 1.26.1126.1735는 `compatible` |
+| 전체 시험·빌드 | pass | TypeScript 빌드, 23개 파일 397/397 통과. 새 시험은 2.26 형식 허용, `minLength` 2·소수·문자열 차단, 빈 요청 거부, `focusTab` 캡처·탭 복원·실패 처리 |
+| 실제 Aside 기능 | pass | `scripts/e2e-aside.mjs` 26/26. 수정 전 1.3.1 코드는 E12c·E12d 실패(`Aside.controlTab` private 오류) |
+| 실제 연속 캡처 | pass | `scripts/e2e-screenshot.mjs` 19/19, 0.5~1.8초. 화면·전체 페이지 JPEG, 보관 파일과 응답 이미지 일치 |
+| 시험 뒤 탭 상태 | pass | 사용자가 보던 탭이 다시 활성 상태. 시험 탭 잔류 없음 |
+| stdio MCP | pass | `scripts/e2e-stdio.mjs` 12/12 |
+| 의존성 검사 | pass | `npm audit` 0건. 개발 의존성 vite 8.3.x의 GHSA-p4f5-76q4-ffq7을 8.4.4로 갱신해 해소 |
+| 백그라운드 탭 캡처 | manual-pending | 탭을 보여 주지 않으면 화면 캡처 10회 중 약 5회 시간 초과(실측). 1.3.2는 `focusTab`으로 탭을 보여 준 뒤 캡처 |
+
 # 2026-11-16 후속 수정 및 설치본 교체 검증
 
 연결 종료 시 사용자 명령 보존, Core 단일 실행, 업데이트 예약을 적용한 버전 1.3.0 로컬 설치본. 상세 동작과 한계는 [후속 수정 보고서](LIFECYCLE_2026-11-16.md) 참조. GitLab 배포 보류.

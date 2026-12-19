@@ -243,6 +243,22 @@ describe("Aside adapter using SDK wire transport", () => {
     expect(calls).toEqual(["repl"]);
     expect(adapter.state).toMatchObject({ state: "ready", replCompatibility: "compatible", replOptionalFields: ["profile_id"], cliResolvedVia: "current_link" });
   });
+  it("connects to the Aside CLI 2.26 repl schema without accept-schema", async () => {
+    const cli226 = { type: "object" as const, required: ["code"], properties: {
+      code: { type: "string", minLength: 1 }, title: { type: "string" }, profile_id: { type: "string", minLength: 1 }, agent: { type: "string" }, session_title: { type: "string" } } };
+    const { adapter, config, calls } = fixture(undefined, cli226);
+    config.browser.acceptedReplSchemaHash = null;
+    await adapter.json("tabs", "fixed-template", { schema: tabsSchema });
+    expect(calls).toEqual(["repl"]);
+    expect(adapter.state).toMatchObject({ state: "ready", replCompatibility: "compatible", replOptionalFields: ["agent", "profile_id", "session_title"] });
+  });
+  it("refuses an empty title or code before sending anything to Aside", async () => {
+    const { adapter, calls } = fixture();
+    await expect(adapter.repl("", "fixed")).rejects.toMatchObject({ code: "BROWSER_CALL_FAILED", details: { category: "task" } });
+    await expect(adapter.repl("title", "")).rejects.toMatchObject({ code: "BROWSER_CALL_FAILED", details: { category: "task" } });
+    expect(calls).toEqual([]);
+    expect(adapter.state.replStats.attempted).toBe(0);
+  });
   it("passes account and profile to aside mcp and reconnects when they change", async () => {
     const { adapter, config, launches } = fixture();
     await adapter.json("tabs", "fixed-template", { schema: tabsSchema });

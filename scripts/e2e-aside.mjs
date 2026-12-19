@@ -32,7 +32,10 @@ try {
   check("E13b", "click result visible in fresh snapshot", String(c.structured.tree).includes("입력값: 홍길동"), c.structured.error?.code);
   const shot = await core.browserScreenshot({ targetId: o.targetId });
   if (shot.isError) console.log("screenshot error:", JSON.stringify(shot.structured.error));
-  check("E12c", "screenshot returned as MCP image + artifact", shot.images?.[0]?.mimeType === "image/png" && shot.images[0].data.length > 1000, shot.structured.artifactId);
+  // Aside CLI 2.26 returns JPEG even for viewport captures; the MIME type must match the bytes it returned.
+  const shotBytes = shot.images?.[0] ? Buffer.from(shot.images[0].data, "base64") : Buffer.alloc(0);
+  const shotMime = shotBytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "image/png" : shotBytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "image/jpeg" : "unknown";
+  check("E12c", "screenshot returned as MCP image + artifact", shot.images?.[0]?.mimeType === shotMime && shotMime !== "unknown" && shotBytes.length > 1000, `${shot.structured.artifactId} ${shotMime}`);
   if (shot.images?.[0]) {
     const art = core.artifactRead(shot.structured.artifactId);
     check("E12d", "artifact_read returns the image", art.images?.[0]?.data === shot.images[0].data);

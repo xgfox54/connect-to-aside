@@ -1,45 +1,47 @@
 {
   "build": {
-    "version": "1.2.6",
-    "sourceSha256": "9731d9b885798b60249f31d072682e7553ec0351dde5ac3bace4a3c53579591f",
+    "version": "1.3.1",
+    "sourceSha256": "acd554c550c504bb7e82f7e3cda5c011372f33e0d7e2f29d7df9f605127194ca",
     "node": "v24.22.1"
   },
-  "at": "2026-10-26T14:50:29.573Z",
+  "at": "2026-12-19T03:38:58.723Z",
   "asideState": {
     "state": "not_started",
     "detail": "browser connection closed",
-    "cliPath": "C:\\Users\\USER\\AppData\\Local\\Aside\\CLI\\versions\\win-x64\\1.26.1023.1115\\aside.exe",
+    "cliPath": "C:\\Users\\USER\\AppData\\Local\\Aside\\CLI\\versions\\win-x64\\2.26.1218.1125\\aside.exe",
     "cliResolvedVia": "current_link",
     "profile": {
       "account": null,
       "profileId": null
     },
-    "serverVersion": "1.26.1023.1115",
+    "serverVersion": "2.26.1218.1125",
     "toolsAdvertised": [
       "browser_profiles",
       "repl",
       "memory_search",
       "exec"
     ],
-    "replSchemaHash": "ed9b80e308eeeae8765b571f9f481f2abdca705351bca82c359492573926dfa0",
+    "replSchemaHash": "3767cf9551f63cec195384fd9db7210fb8b16e9582a8470a272ed28ae205fce0",
     "replCompatibility": "verified",
     "replOptionalFields": [
-      "profile_id"
+      "agent",
+      "profile_id",
+      "session_title"
     ],
-    "checkedAt": "2026-10-26T14:50:00.994Z",
+    "checkedAt": "2026-12-19T03:38:53.643Z",
     "backend": "aside_repl",
-    "lastSuccessAt": "2026-10-26T14:50:29.495Z",
-    "lastFailureAt": "2026-10-26T14:50:28.830Z",
+    "lastSuccessAt": "2026-12-19T03:38:58.667Z",
+    "lastFailureAt": "2026-12-19T03:38:58.452Z",
     "lastError": {
       "code": "STALE_SNAPSHOT",
       "category": "task",
       "message": "The tab changed; observe it again before retrying.",
       "recovery": "Observe the tab again and check the requested target before retrying.",
-      "at": "2026-10-26T14:50:28.830Z",
+      "at": "2026-12-19T03:38:58.452Z",
       "reason": "stale_snapshot"
     },
     "replStats": {
-      "startedAt": "2026-10-26T14:50:00.371Z",
+      "startedAt": "2026-12-19T03:38:53.405Z",
       "attempted": 34,
       "succeeded": 32,
       "failed": 2,
@@ -52,13 +54,13 @@
       }
     }
   },
-  "elapsedMs": 29192,
+  "elapsedMs": 5313,
   "results": [
     {
       "id": "E12a",
       "name": "browser_tabs lists real Aside tabs",
       "result": "pass",
-      "detail": "visible=1 hidden=0"
+      "detail": "visible=2 hidden=1"
     },
     {
       "id": "E12b",
@@ -86,7 +88,7 @@
       "id": "E12c",
       "name": "screenshot returned as MCP image + artifact",
       "result": "pass",
-      "detail": "art_Xg4LLZD3EISO"
+      "detail": "art_z7bHupHnfWUx image/jpeg"
     },
     {
       "id": "E12d",
@@ -97,7 +99,7 @@
       "id": "E16",
       "name": "external_submit waits for local approval",
       "result": "pass",
-      "detail": "apr_YGBiemzkaGXL"
+      "detail": "apr_Bz8-qywv79Dc"
     },
     {
       "id": "E16b",
@@ -119,7 +121,7 @@
       "id": "E15b",
       "name": "upload needs approval under control access",
       "result": "pass",
-      "detail": "apr_1LhU7ZXHERYc"
+      "detail": "apr_79BmbWzASN4g"
     },
     {
       "id": "E15c",

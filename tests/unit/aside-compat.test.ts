@@ -14,6 +14,24 @@ describe("repl schema compatibility", () => {
     const schema = { ...base, properties: { ...base.properties, profile_id: { type: "string", minLength: 1 }, timeout: { type: "number" } } };
     expect(check(schema)).toEqual({ ok: true, mode: "compatible", optionalFields: ["profile_id", "timeout"] });
   });
+  it("accepts the Aside CLI 2.26 schema with code minLength 1 and an optional title", () => {
+    const cli226 = {
+      type: "object",
+      properties: {
+        code: { type: "string", minLength: 1, description: "JS to run in Aside Browser." },
+        profile_id: { description: "Profile ID from browser_profiles (omit to keep current).", type: "string", minLength: 1 },
+        agent: { description: "Your app name.", type: "string" },
+        title: { description: "Short task title.", type: "string" },
+        session_title: { type: "string" },
+      },
+      required: ["code"], $schema: "http://json-schema.org/draft-07/schema#",
+    };
+    expect(check(cli226)).toEqual({ ok: true, mode: "compatible", optionalFields: ["agent", "profile_id", "session_title"] });
+  });
+  it.each([0, 1])("accepts minLength %s on title and code", (minLength) => {
+    const schema = { ...base, properties: { title: { type: "string", minLength }, code: { type: "string", minLength } } };
+    expect(check(schema).ok).toBe(true);
+  });
   it.each([
     ["a new required field", { ...base, properties: { ...base.properties, session: { type: "string" } }, required: ["title", "code", "session"] }, "requires session"],
     ["code that is no longer a string", { ...base, properties: { ...base.properties, code: { type: "array" } } }, "'code' is no longer a string"],
@@ -21,6 +39,9 @@ describe("repl schema compatibility", () => {
     ["a code length limit", { ...base, properties: { ...base.properties, code: { type: "string", maxLength: 100 } } }, "limits the code length"],
     ["a title length limit", { ...base, properties: { ...base.properties, title: { type: "string", maxLength: 1 } } }, "title"],
     ["a minimum code length", { ...base, properties: { ...base.properties, code: { type: "string", minLength: 500 } } }, "code"],
+    ["a code minLength of 2", { ...base, properties: { ...base.properties, code: { type: "string", minLength: 2 } } }, "'code' has an unsupported constraint 'minLength'"],
+    ["a fractional title minLength", { ...base, properties: { ...base.properties, title: { type: "string", minLength: 0.5 } } }, "'title' has an unsupported constraint 'minLength'"],
+    ["a non-numeric code minLength", { ...base, properties: { ...base.properties, code: { type: "string", minLength: "1" } } }, "'code' has an unsupported constraint 'minLength'"],
     ["a composed constraint", { ...base, allOf: [{ properties: { code: { maxLength: 1 } } }] }, "allOf"],
     ["a conditional constraint", { ...base, if: { required: ["code"] }, then: false }, "if"],
     ["a property dependency", { ...base, dependentRequired: { code: ["session"] } }, "dependentRequired"],
