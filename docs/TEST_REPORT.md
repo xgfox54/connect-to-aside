@@ -11,6 +11,11 @@
 | stdio MCP | pass | `scripts/e2e-stdio.mjs` 12/12. 등록 도구 38개, 쓰기 도구의 읽기 전용 표시 없음 |
 | 의존성 검사 | pass | `npm audit` 0건 |
 | 시험 뒤 탭 상태 | pass | 사용자가 보던 탭이 활성 상태. 시험 탭 잔류 없음 |
+| GitHub 릴리스 | pass | `v1.3.3` 게시. 내려받은 6개 파일이 로컬 빌드와 해시 일치, 서명 검증됨 |
+| GitLab 게시 | blocked | `gitlab.aigov.go.kr` git 주소가 계속 점검 응답 반환 |
+| 데스크탑 자동 업데이트 | pass | 1.3.2에서 1.3.3으로 설치. 설치 파일 3,763개가 ZIP과 일치, 설정·인증 파일 6개 해시 유지, 등록 도구 38개. 설치본 코드로 실제 Aside에서 `browser_layout` 실행해 시험 페이지의 문제 4건 검출 |
+| 랩탑 자동 업데이트 | pass | 1.3.2에서 1.3.3으로 설치. 설치 파일 3,763개가 GitHub ZIP과 일치, 설정·인증 파일 4개 해시 유지, 등록 도구 38개. 설치본 코드로 실제 Aside에서 `https://example.com/`의 `browser_layout` 실행 성공 |
+| 원격 도구 호출 | manual-pending | 이 Codex 세션의 커넥터 도구 목록은 업데이트 전 목록이라 `browser_layout`을 원격으로 호출하지 못함. 커넥터 새로고침 또는 새 대화 뒤 확인 필요 |
 
 # 2026-12-19 1.3.2 Aside CLI 2.26 호환 수정 검증
 
