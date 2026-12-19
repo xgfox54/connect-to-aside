@@ -12,6 +12,10 @@ Aside CLI 2.26.1213 이후 `repl` 입력 형식 차단과 스크린샷 실패 �
 | stdio MCP | pass | `scripts/e2e-stdio.mjs` 12/12 |
 | 의존성 검사 | pass | `npm audit` 0건. 개발 의존성 vite 8.3.x의 GHSA-p4f5-76q4-ffq7을 8.4.4로 갱신해 해소 |
 | 백그라운드 탭 캡처 | manual-pending | 탭을 보여 주지 않으면 화면 캡처 10회 중 약 5회 시간 초과(실측). 1.3.2는 `focusTab`으로 탭을 보여 준 뒤 캡처 |
+| GitHub 릴리스 | pass | `v1.3.2` 게시. 내려받은 6개 파일이 로컬 빌드와 해시 일치, `SHA256SUMS.txt` 서명이 앱 내장 공개 키로 검증됨 |
+| GitLab 게시 | blocked | `gitlab.aigov.go.kr` git 주소가 저장소 응답 대신 점검 응답 반환. 1.3.1·1.3.2 커밋과 태그 미게시 |
+| 데스크탑 자동 업데이트 | pass | 1.3.1에서 1.3.2로 설치. 설치 파일 3,761개가 ZIP과 일치, 설정·인증 파일 6개 해시 유지. 원격 runtime_status 1.3.2, browser_status ready·`verified`, 탭 조회 성공 |
+| 랩탑 자동 업데이트 | pass | 1.3.1에서 1.3.2로 설치(Aside CLI 2.26.1215.1717). 설치 파일 3,761개가 GitHub ZIP과 일치, 설정·인증 파일 4개 해시 유지. 원격 browser_status ready·`verified`, 탭 조회와 스크린샷 성공 |
 
 # 2026-11-16 후속 수정 및 설치본 교체 검증
 
