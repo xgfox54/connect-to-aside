@@ -16,6 +16,7 @@ import { publishUpstream, relaySettings, waitForRelay } from "./transports/relay
 import { findCloudflared, QuickTunnel } from "./transports/tunnel.js";
 import { readUpdateState, runUpdate, setAutoUpdate } from "./update/autoUpdate.js";
 import { acquireCoreLease } from "./core/processLease.js";
+import { bridgeLog, errorDetail } from "./core/bridgeLog.js";
 
 const argv = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -56,14 +57,16 @@ function openBrowser(url: string): void {
   spawn("cmd.exe", ["/d", "/c", "start", '""', url], { windowsHide: true, detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
 }
 
-async function startCore(mode: string): Promise<{ core: Core; oauth: LocalApprovalOAuth; admin: AdminServer; shutdown: () => Promise<void> }> {
+async function startCore(mode: string): Promise<{ core: Core; oauth: LocalApprovalOAuth; admin: AdminServer; shutdown: (reason?: string) => Promise<void> }> {
   await acquireCoreLease(mode);
+  recordProcessEvents(mode);
   const core = new Core();
   const oauth = new LocalApprovalOAuth(dataPath("oauth.json"));
   const admin = new AdminServer(core, oauth, core.config.get().http.adminPort);
   await admin.start();
   let stopping: Promise<void> | null = null;
-  const shutdown = (): Promise<void> => stopping ??= (async () => {
+  const shutdown = (reason = "requested"): Promise<void> => stopping ??= (async () => {
+    bridgeLog("shutdown", { mode, reason });
     // A stuck cleanup step must not keep the data-directory lease forever.
     setTimeout(() => process.exit(0), 10_000).unref();
     try {
@@ -74,9 +77,28 @@ async function startCore(mode: string): Promise<{ core: Core; oauth: LocalApprov
       process.exit(0);
     }
   })();
-  process.on("SIGINT", () => void shutdown());
-  process.on("SIGTERM", () => void shutdown());
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  bridgeLog("start", { mode, node: process.version });
   return { core, oauth, admin, shutdown };
+}
+
+/**
+ * Records why the bridge process ends. Under Secure Tunnel, tunnel-client exits together with the bridge, so an
+ * unrecorded bridge exit showed up only as "Connection timed out" and then "Session terminated" in ChatGPT.
+ */
+function recordProcessEvents(mode: string): void {
+  process.on("uncaughtException", (error) => {
+    bridgeLog("uncaught_exception", { mode, ...errorDetail(error) });
+    log(`오류: 처리되지 않은 예외로 브리지를 종료합니다 (${error.message})`);
+    process.exit(1);
+  });
+  // By default Node ends the process on an unhandled promise rejection. One failed background promise should not
+  // end every ChatGPT session on this bridge, so it is recorded and the bridge keeps serving.
+  process.on("unhandledRejection", (reason) => {
+    bridgeLog("unhandled_rejection", { mode, ...errorDetail(reason) });
+  });
+  process.on("exit", (code) => bridgeLog("exit", { mode, code }));
 }
 
 async function serve(): Promise<void> {
@@ -158,8 +180,13 @@ async function stdio(): Promise<void> {
   const server = buildMcpServer(core);
   await server.connect(new StdioServerTransport());
   // tunnel-client owns this pipe. When it exits, stop so the next tunnel can take the lease.
-  process.stdin.once("end", () => void shutdown());
-  process.stdin.once("close", () => void shutdown());
+  process.stdin.once("end", () => void shutdown("stdin_end"));
+  process.stdin.once("close", () => void shutdown("stdin_close"));
+  // A broken pipe to tunnel-client must end the bridge cleanly and leave a record.
+  process.stdout.on("error", (error) => {
+    bridgeLog("stdout_error", { ...errorDetail(error) });
+    void shutdown("stdout_error");
+  });
   log("Connect to Aside stdio 모드 실행 중");
 }
 
@@ -363,6 +390,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: Error) => {
+  if (argv[0] === "stdio" || argv[0] === "serve") bridgeLog("start_failed", { mode: argv[0], ...errorDetail(err) });
   log(`오류: ${err.message}`);
   process.exit(1);
 });

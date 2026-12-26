@@ -2,7 +2,7 @@ import { ensureBuild, buildEvidence } from "./ensure-build.mjs";
 ensureBuild();
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { mkdirSync, mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -79,6 +79,14 @@ first.child.stdin.end();
 const firstExited = await exitWithin(first.child, 15_000);
 const second = await startBridge();
 check("S12", "bridge exits when its stdin closes and the next bridge can start", first.ready && firstExited && second.ready, JSON.stringify({ firstReady: first.ready, firstExited, secondReady: second.ready, err: second.err.trim().slice(0, 160) }));
+const bridgeEvents = (() => {
+  const dir = join(base, "data", "logs");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => /^bridge-.*\.jsonl$/.test(name)).flatMap((name) => readFileSync(join(dir, name), "utf8").trim().split("\n").map((line) => JSON.parse(line)));
+})();
+const firstPid = first.child.pid;
+const firstEvents = bridgeEvents.filter((event) => event.pid === firstPid).map((event) => event.event + (event.reason ? ":" + event.reason : ""));
+check("S13", "bridge log records start, the stdin shutdown reason and exit of the closed bridge", firstEvents.includes("start") && firstEvents.some((name) => /^shutdown:stdin_(end|close)$/.test(name)) && firstEvents.includes("exit"), JSON.stringify(firstEvents));
 second.child.stdin.end();
 if (!(await exitWithin(second.child, 15_000))) second.child.kill();
 if (!firstExited) first.child.kill();

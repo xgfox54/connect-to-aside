@@ -79,6 +79,14 @@ internal static class TrayStatusTests
         var startInfo = ConnectionWindow.TunnelStartInfo("powershell.exe", "run.ps1", ".");
         if (startInfo.StandardErrorEncoding.WebName != "utf-8" || startInfo.StandardOutputEncoding.WebName != "utf-8") return 14;
         Console.WriteLine("PASS: stale external-tunnel error cleared; start notice ignored; lease error explained; UTF-8 tunnel output");
+        if (ConnectionWindow.RestartDelaySeconds(0) != 5 || ConnectionWindow.RestartDelaySeconds(1) != 15 || ConnectionWindow.RestartDelaySeconds(2) != 30 ||
+            ConnectionWindow.RestartDelaySeconds(3) != 60 || ConnectionWindow.RestartDelaySeconds(4) != 300 || ConnectionWindow.RestartDelaySeconds(40) != 300 || ConnectionWindow.RestartDelaySeconds(-1) != 5) return 30;
+        if (ConnectionWindow.RanLongEnough(TimeSpan.FromSeconds(299)) || !ConnectionWindow.RanLongEnough(TimeSpan.FromMinutes(5))) return 31;
+        if (!ConnectionWindow.ShouldRestart(false, false, false) || ConnectionWindow.ShouldRestart(true, false, false) ||
+            ConnectionWindow.ShouldRestart(false, true, false) || ConnectionWindow.ShouldRestart(false, false, true)) return 32;
+        var redacted = TunnelLog.Redact("level=INFO api_key=abc123secret token: \"tok-value\" Authorization: Bearer eyJhbGciOi.payload key sk-proj-ABCDEFGHIJKLMNOPQRST tunnel_id=tunnel_1");
+        if (redacted.Contains("abc123secret") || redacted.Contains("tok-value") || redacted.Contains("eyJhbGciOi") || redacted.Contains("ABCDEFGHIJKLMNOPQRST") || !redacted.Contains("tunnel_id=tunnel_1") || !redacted.Contains("level=INFO")) { Console.WriteLine("FAIL: " + redacted); return 33; }
+        Console.WriteLine("PASS: automatic restart delays 5/15/30/60/300 s; user stop, closing and update suppress restart; tunnel log hides keys, tokens and bearer values");
         using (var window = new ConnectionWindow())
         using (var currentProcess = Process.GetCurrentProcess())
         {

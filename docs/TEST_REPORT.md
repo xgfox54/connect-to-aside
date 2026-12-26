@@ -1,3 +1,18 @@
+# 2026-12-26 1.3.4 터널 자동 재연결 검증
+
+ChatGPT 호출이 `Connection timed out`에 이어 `Session terminated`로 실패하던 문제 수정. 시험 PC: Windows x64 데스크탑, Aside CLI 2.26.1224.1830, Aside 데몬 2.26.1226.109, Node v24.22.1.
+
+| 검사 | 상태 | 결과와 근거 |
+|---|---|---|
+| 문제 재현 | pass | 설치본 1.3.3에서 stdio 브리지 프로세스만 종료하자 8초 안에 tunnel-client와 실행 스크립트가 함께 종료됨. 원격 `runtime_status`는 21초 뒤 `Connection timed out`. 앱은 다시 시작하지 않음 |
+| 새 Aside와 브리지 | pass | 설치본 1.3.3 브리지를 stdio로 직접 실행해 `repl` 형식 `verified`, `browser_tabs` 성공 |
+| 전체 시험·빌드 | pass | TypeScript 빌드, 24개 파일 405/405 통과. 새 시험은 브리지 로그 기록 형식, 긴 메시지 줄이기, 14일 지난 파일 삭제, 로그 폴더 오류 시 예외 없음 |
+| Windows 앱 | pass | `packaging/tests/Test-Windows.ps1` 통과. 재시작 간격 5·15·30·60·300초, 연결 끄기·앱 종료·업데이트 중 재시작 안 함, 로그의 키·토큰·Bearer 값 가림 |
+| stdio MCP | pass | `scripts/e2e-stdio.mjs` 13/13. 새 항목 S13: 표준 입력이 닫힌 브리지의 `start`, `shutdown:stdin_end`, `exit` 기록 |
+| 실제 Aside 기능 | pass | `scripts/e2e-aside.mjs` 32/32 (Aside CLI 2.26.1224.1830) |
+| 의존성 검사 | pass | 간접 의존성 hono 4.13.28 적용(GHSA-fchq-xxfc-3c5m, 낮음). `npm audit` 0건 |
+| 01:18 브리지 종료의 직접 원인 | blocked | 당시 tunnel-client와 브리지 출력이 보관되지 않아 확인 불가. 1.3.4부터 `logs` 폴더에 기록 |
+
 # 2026-12-19 1.3.3 browser_layout 추가 검증
 
 스크린샷 없이 화면 배치를 읽는 `browser_layout` 추가. 시험 PC: Windows x64 데스크탑, Aside CLI 2.26.1218.1125, Node v24.22.1.

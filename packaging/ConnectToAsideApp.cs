@@ -6,6 +6,7 @@ using System.Management;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -180,6 +181,58 @@ internal static class RedirectionGuard
 
 internal enum LocalTunnelState { Stopped, Starting, Running }
 
+/// <summary>
+/// Daily tunnel log in %USERPROFILE%\.connect-to-aside\logs. tunnel-client writes its log to standard output, which the
+/// app used to discard, so the reason a tunnel stopped was lost. Values after key, token, secret, password, cookie and
+/// authorization names are replaced before writing. Files older than 14 days are deleted; one day's file stops at 20 MB.
+/// </summary>
+internal static class TunnelLog
+{
+    private const long MaxBytesPerDay = 20L * 1024 * 1024;
+    private static readonly object Gate = new object();
+    private static readonly Regex KeyValue = new Regex("(?i)((?:api[_-]?key|authorization|token|secret|password|cookie)[A-Za-z0-9_\\-]*\"?\\s*[=:]\\s*)(\"[^\"]*\"|[^\\s,}]+)");
+    private static readonly Regex Bearer = new Regex("(?i)\\bbearer\\s+[A-Za-z0-9._~+/=\\-]+");
+    private static readonly Regex OpenAiKey = new Regex("\\bsk-[A-Za-z0-9_\\-]{16,}");
+    private static bool cleaned;
+
+    internal static string Directory()
+    {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".connect-to-aside", "logs");
+    }
+
+    internal static string Redact(string line)
+    {
+        if (line == null) return "";
+        // Bearer first: "authorization: Bearer x" would otherwise hide only the word Bearer.
+        var text = Bearer.Replace(line, "Bearer <hidden>");
+        text = OpenAiKey.Replace(text, "<hidden>");
+        return KeyValue.Replace(text, "$1<hidden>");
+    }
+
+    internal static void Write(string source, string line)
+    {
+        if (String.IsNullOrWhiteSpace(line)) return;
+        try
+        {
+            lock (Gate)
+            {
+                var dir = Directory();
+                System.IO.Directory.CreateDirectory(dir);
+                if (!cleaned)
+                {
+                    cleaned = true;
+                    foreach (var old in System.IO.Directory.GetFiles(dir, "tunnel-*.log"))
+                        if (File.GetLastWriteTime(old) < DateTime.Now.AddDays(-14)) File.Delete(old);
+                }
+                var file = Path.Combine(dir, "tunnel-" + DateTime.Now.ToString("yyyy-MM-dd") + ".log");
+                if (File.Exists(file) && new FileInfo(file).Length > MaxBytesPerDay) return;
+                File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fffzzz") + " [" + source + "] " + Redact(line.TrimEnd()) + Environment.NewLine, new System.Text.UTF8Encoding(false));
+            }
+        }
+        catch (Exception) { } // iron-laws: ignore[IL-301] a full disk or locked log file must not stop the tunnel
+    }
+}
+
 internal sealed class MonitorCheckBox : CheckBox
 {
     internal MonitorCheckBox()
@@ -261,6 +314,13 @@ internal sealed class ConnectionWindow : Form
     private bool checking;
     private bool closing;
     private bool exiting;
+    // Restart after the tunnel stops by itself. tunnel-client exits when the bridge exits, and nothing started it again,
+    // so ChatGPT calls failed with "Connection timed out" and then "Session terminated" until someone reconnected.
+    private readonly System.Windows.Forms.Timer restartTimer = new System.Windows.Forms.Timer();
+    private bool userStopped;
+    private int restartFailures;
+    private DateTime tunnelStartedAt;
+    private DateTime noRestartUntil = DateTime.MinValue;
 
     internal ConnectionWindow(bool startHidden = false, bool preview = false)
     {
@@ -313,6 +373,7 @@ internal sealed class ConnectionWindow : Form
         updateTimer.Interval = 60000;
         updateTimer.Tick += async delegate { await AutoUpdateTick(); };
         if (!preview) updateTimer.Start();
+        restartTimer.Tick += delegate { RestartTick(); };
         Shown += delegate { if (!preview) { timer.Start(); StartTunnel(); } };
         Resize += delegate { if (WindowState == FormWindowState.Minimized) HideToTray(); };
         FormClosing += delegate(object sender, FormClosingEventArgs e)
@@ -559,6 +620,8 @@ internal sealed class ConnectionWindow : Form
             var result = outcome == null ? "failed" : outcome.result;
             if (result == "installing")
             {
+                // The installer stops this app and the tunnel; do not race it by restarting the tunnel.
+                noRestartUntil = DateTime.Now.AddMinutes(10);
                 tray.ShowBalloonTip(8000, "Connect to Aside", "새 버전 " + outcome.latestVersion + "을(를) 설치합니다. 1분 정도 연결이 끊겼다가 다시 연결됩니다.", ToolTipIcon.Info);
                 nextUpdateCheck = DateTime.Now.AddMinutes(30);
             }
@@ -623,6 +686,54 @@ internal sealed class ConnectionWindow : Form
         if (text.IndexOf("owns this data directory", StringComparison.Ordinal) >= 0 || text.IndexOf("earlier bridge version is still running", StringComparison.Ordinal) >= 0)
             return "이전 연결 프로세스가 남아 있어 새 연결을 시작하지 못했습니다. '연결 끄기'를 누른 뒤 '연결 켜기'를 다시 누르세요.";
         return text;
+    }
+
+    /// <summary>Seconds before restarting a tunnel that stopped by itself: 5, 15, 30, 60, then every 5 minutes.</summary>
+    internal static int RestartDelaySeconds(int failures)
+    {
+        int[] steps = { 5, 15, 30, 60 };
+        return failures < 0 ? steps[0] : failures < steps.Length ? steps[failures] : 300;
+    }
+
+    /// <summary>A tunnel that stayed up this long was healthy, so the next stop starts the delays from the beginning.</summary>
+    internal static bool RanLongEnough(TimeSpan uptime)
+    {
+        return uptime >= TimeSpan.FromMinutes(5);
+    }
+
+    /// <summary>Restart only stops nobody asked for: not after '연결 끄기', while the window closes, or while an update installs.</summary>
+    internal static bool ShouldRestart(bool userStopped, bool closing, bool updateInstalling)
+    {
+        return !userStopped && !closing && !updateInstalling;
+    }
+
+    private void OnTunnelExited(Process exited)
+    {
+        int code;
+        try { code = exited.ExitCode; } catch (InvalidOperationException) { code = -1; }
+        var uptime = DateTime.Now - tunnelStartedAt;
+        TunnelLog.Write("app", "tunnel runner exited; code=" + code + "; uptime=" + (int)uptime.TotalSeconds + "s; userStopped=" + userStopped);
+        // Output may still be draining on another thread, so the process object is released without Dispose.
+        if (tunnel == exited) tunnel = null;
+        if (!ShouldRestart(userStopped, closing, DateTime.Now < noRestartUntil)) return;
+        if (RanLongEnough(uptime)) restartFailures = 0;
+        var delay = RestartDelaySeconds(restartFailures);
+        restartFailures++;
+        var reason = lastError.Length == 0 ? "" : " 마지막 오류: " + lastError;
+        lastError = "연결이 끊겨 " + delay + "초 뒤 다시 연결합니다. (종료 코드 " + code + ")" + reason;
+        TunnelLog.Write("app", "restart scheduled in " + delay + "s; attempt=" + restartFailures);
+        restartTimer.Stop();
+        restartTimer.Interval = delay * 1000;
+        restartTimer.Start();
+    }
+
+    private void RestartTick()
+    {
+        restartTimer.Stop();
+        if (!ShouldRestart(userStopped, closing, DateTime.Now < noRestartUntil) || Owned()) return;
+        if (FindTunnelClient() != 0) { TunnelLog.Write("app", "restart skipped; another tunnel-client is running"); ShowStatus(Ready()); return; }
+        TunnelLog.Write("app", "restarting tunnel; attempt=" + restartFailures);
+        StartTunnel(true);
     }
 
     /// <summary>The bridge and tunnel-client write UTF-8; the console code page would garble Korean text.</summary>
@@ -712,8 +823,15 @@ internal sealed class ConnectionWindow : Form
         }
     }
 
-    private void StartTunnel()
+    private void StartTunnel(bool automatic = false)
     {
+        if (!automatic)
+        {
+            // A start by the user or at sign-in resets the automatic restart.
+            userStopped = false;
+            restartFailures = 0;
+            restartTimer.Stop();
+        }
         if (Owned()) return;
         if (FindTunnelClient() != 0) { ShowStatus(Ready()); return; }
         var baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -728,30 +846,47 @@ internal sealed class ConnectionWindow : Form
         }
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
         var start = TunnelStartInfo(powershell, script, baseDir);
-        tunnel = new Process { StartInfo = start, EnableRaisingEvents = true };
-        tunnel.OutputDataReceived += delegate { };
-        tunnel.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { var text = TunnelErrorText(e.Data); if (text != null) lastError = text; };
-        tunnel.Exited += delegate { if (!closing && IsHandleCreated) BeginInvoke(new Action(async delegate { await RefreshStatus(); })); };
+        var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+        tunnel = process;
+        process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { TunnelLog.Write("out", e.Data); };
+        process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+        {
+            TunnelLog.Write("err", e.Data);
+            var text = TunnelErrorText(e.Data);
+            if (text != null) lastError = text;
+        };
+        process.Exited += delegate
+        {
+            if (closing || !IsHandleCreated) return;
+            BeginInvoke(new Action(async delegate { OnTunnelExited(process); await RefreshStatus(); }));
+        };
         try
         {
             lastError = "";
-            tunnel.Start();
-            tunnel.BeginOutputReadLine();
-            tunnel.BeginErrorReadLine();
+            tunnelStartedAt = DateTime.Now;
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            TunnelLog.Write("app", "tunnel runner started; pid=" + process.Id + "; automatic=" + automatic);
             ShowStatus(false);
         }
         catch (Exception e)
         {
-            tunnel.Dispose();
+            process.Dispose();
             tunnel = null;
             lastError = "시작 실패: " + e.Message;
+            TunnelLog.Write("app", "tunnel runner start failed: " + e.Message);
             ShowStatus(false);
         }
     }
 
     private void StopTunnel()
     {
+        // Mark the stop as intended before the tunnel exits, so the exit handler does not restart it.
+        userStopped = true;
+        restartTimer.Stop();
         if (!Owned() && FindTunnelClient() == 0) return;
+        TunnelLog.Write("app", "tunnel stop requested by user");
         var baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         var script = Path.Combine(baseDir, "secure-tunnel", "stop-running.ps1");
         var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
