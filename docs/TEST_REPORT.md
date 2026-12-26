@@ -12,6 +12,14 @@ ChatGPT 호출이 `Connection timed out`에 이어 `Session terminated`로 실�
 | 실제 Aside 기능 | pass | `scripts/e2e-aside.mjs` 32/32 (Aside CLI 2.26.1224.1830) |
 | 의존성 검사 | pass | 간접 의존성 hono 4.13.28 적용(GHSA-fchq-xxfc-3c5m, 낮음). `npm audit` 0건 |
 | 01:18 브리지 종료의 직접 원인 | blocked | 당시 tunnel-client와 브리지 출력이 보관되지 않아 확인 불가. 1.3.4부터 `logs` 폴더에 기록 |
+| GitHub 릴리스 | pass | `v1.3.4` 게시. 내려받은 6개 파일이 로컬 빌드와 해시 일치, `SHA256SUMS.txt` 서명이 앱 내장 공개 키로 검증됨 |
+| GitLab 게시 | blocked | `gitlab.aigov.go.kr` git 주소가 저장소 응답 대신 점검 응답 반환 |
+| 데스크탑 설치 | pass | 앱의 업데이트 경로(`update install`)로 1.3.3에서 1.3.4로 설치. 설정·인증 파일 7개 해시 유지. 원격 `runtime_status` 1.3.4, `browser_tabs` 성공 |
+| 데스크탑 자동 재연결 | pass | 설치본에서 브리지 프로세스만 강제 종료. tunnel-client가 `stdio MCP command failed; requesting tunnel-client shutdown`을 기록하고 종료(코드 0). 앱이 5초 뒤 다시 시작해 17초 만에 `/readyz` 200, 원격 `runtime_status` 성공 |
+| 랩탑 설치 | pass | 분리된 프로세스에서 `update install` 실행해 1.3.3에서 1.3.4로 설치(Aside CLI 2.26.1215.1717). 설치 파일 3,765개가 GitHub ZIP과 일치, 설정·인증 파일 4개 해시 유지. 원격 `runtime_status` 1.3.4, `browser_status` ready·`verified`, `browser_tabs` 성공 |
+| 로그 비밀값 | pass | 두 PC의 터널 로그에서 가리지 않은 `sk-` 키, Bearer 값, 키·토큰 이름 뒤 값 0건 |
+| 연결 끄기 뒤 재시작 안 함 | manual-pending | Windows 앱 시험으로만 확인. 실제 앱에서 버튼을 누르는 확인은 중단됨 |
+| 랩탑 자동 재연결 | not-run | 사람이 조작할 수 없는 랩탑이라 브리지 강제 종료 시험 생략. 같은 설치 파일로 데스크탑에서 확인 |
 
 # 2026-12-19 1.3.3 browser_layout 추가 검증
 
